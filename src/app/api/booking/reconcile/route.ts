@@ -76,6 +76,10 @@ async function reconcileOne(row: BookingRow) {
     variant: row.variant as PaidBookingVariant,
     ...(row.siteAddress ? { siteAddress: row.siteAddress } : {}),
     ...(row.mapLink ? { mapLink: row.mapLink } : {}),
+    ...(row.phone ? { phone: row.phone } : {}),
+    ...(row.projectType ? { projectType: row.projectType } : {}),
+    ...(row.projectLocation ? { projectLocation: row.projectLocation } : {}),
+    ...(row.pinCode ? { pinCode: row.pinCode } : {}),
   });
 
   if (result.studioSent) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
@@ -8,6 +8,11 @@ import { Container } from "@/components/ui/Container";
 import { FadeIn } from "@/components/ui/FadeIn";
 import { SectionLabel } from "@/components/ui/SectionHeading";
 import { site } from "@/content/site";
+import {
+  loadBookingDraft,
+  saveBookingDraft,
+  type BookingDraft,
+} from "@/lib/booking-form-store";
 
 type Tab = "project" | "vendor" | "careers";
 type SubmitStatus = "idle" | "submitting" | "success" | "error" | "rate_limited";
@@ -26,6 +31,10 @@ function FormField({
   autoComplete,
   inputMode,
   required,
+  defaultValue,
+  onChange,
+  pattern,
+  maxLength,
 }: {
   label: string;
   name: string;
@@ -34,6 +43,10 @@ function FormField({
   autoComplete?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   required?: boolean;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  pattern?: string;
+  maxLength?: number;
 }) {
   return (
     <div>
@@ -49,6 +62,10 @@ function FormField({
         autoComplete={autoComplete}
         inputMode={inputMode}
         required={required}
+        defaultValue={defaultValue}
+        pattern={pattern}
+        maxLength={maxLength}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
         className={inputClass}
       />
     </div>
@@ -125,12 +142,16 @@ function SelectField({
   options,
   placeholder,
   required,
+  defaultValue = "",
+  onChange,
 }: {
   label: string;
   name: string;
   options: string[];
   placeholder?: string;
   required?: boolean;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
 }) {
   return (
     <div>
@@ -143,7 +164,8 @@ function SelectField({
           id={name}
           name={name}
           required={required}
-          defaultValue=""
+          defaultValue={defaultValue}
+          onChange={onChange ? (e) => onChange(e.target.value) : undefined}
           className="w-full cursor-pointer appearance-none border-b border-bone/25 bg-transparent py-3 pr-8 text-[15px] text-bone/80 outline-none transition-colors duration-200 focus:border-burgundy [&>option]:bg-[#1c140e] [&>option]:text-bone"
         >
           <option value="" disabled className="text-bone/40">
@@ -182,12 +204,32 @@ function bookingUrlFor(consultationType: string): string {
   return "/book";
 }
 
+// Slug used by the backend ⇄ display label used by the shared draft store.
+// Values come from `PROJECT_TYPES` in booking-form-store; both sides must stay
+// in sync so a project-type the Contact form picks up from /book/ actually
+// matches a <option> in the select below.
+function slugFromProjectType(label: string): string {
+  return label.toLowerCase().replace(/[\s()/]+/g, "-");
+}
+
+function projectTypeLabelFromSlug(slug: string): string {
+  const CHOICES = ["Residential", "Commercial", "Hospitality", "Other"];
+  return CHOICES.find((l) => slugFromProjectType(l) === slug) ?? "";
+}
+
 export function Contact() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("project");
   const [projectStatus, setProjectStatus] = useState<SubmitStatus>("idle");
   const [vendorStatus, setVendorStatus] = useState<SubmitStatus>("idle");
   const [careersStatus, setCareersStatus] = useState<SubmitStatus>("idle");
+
+  // Hydrate the shared draft once on mount so values typed into /book/ (or an
+  // earlier visit to this form) prefill. Agreed 24 Nov site-updates meeting.
+  const [draft, setDraft] = useState<BookingDraft>({});
+  useEffect(() => {
+    setDraft(loadBookingDraft());
+  }, []);
 
   const makeSubmitHandler =
     (setStatus: (s: SubmitStatus) => void, formType: Tab) =>
@@ -380,16 +422,68 @@ export function Contact() {
                 {/* Honeypot — hidden from humans, bots fill it */}
                 <input type="text" name="website" className="hidden" tabIndex={-1} autoComplete="off" />
 
-                <FormField label="Name" name="name" placeholder="Your full name" autoComplete="name" required />
-                <FormField label="Email" name="email" type="email" placeholder="your@email.com" autoComplete="email" required />
-                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required />
-                <FormField label="Project Location" name="location" placeholder="City, state" autoComplete="address-level2" />
+                <FormField
+                  label="Name"
+                  name="name"
+                  placeholder="Your full name"
+                  autoComplete="name"
+                  required
+                  defaultValue={draft.name}
+                  onChange={(v) => saveBookingDraft({ name: v })}
+                />
+                <FormField
+                  label="Email"
+                  name="email"
+                  type="email"
+                  placeholder="your@email.com"
+                  autoComplete="email"
+                  required
+                  defaultValue={draft.email}
+                  onChange={(v) => saveBookingDraft({ email: v })}
+                />
+                <FormField
+                  label="Phone"
+                  name="phone"
+                  type="tel"
+                  placeholder="Mobile"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  required
+                  defaultValue={draft.phone}
+                  onChange={(v) => saveBookingDraft({ phone: v })}
+                />
+                <FormField
+                  label="Project Location"
+                  name="location"
+                  placeholder="City, state"
+                  autoComplete="address-level2"
+                  required
+                  defaultValue={draft.projectLocation}
+                  onChange={(v) => saveBookingDraft({ projectLocation: v })}
+                />
+                <FormField
+                  label="Pin Code"
+                  name="pincode"
+                  placeholder="110001"
+                  autoComplete="postal-code"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  defaultValue={draft.pinCode}
+                  onChange={(v) => saveBookingDraft({ pinCode: v.replace(/\D/g, "").slice(0, 6) })}
+                />
 
                 <SelectField
                   label="Project Type"
                   name="project_type"
                   placeholder="Select project type"
                   options={["Residential", "Commercial", "Hospitality", "Other"]}
+                  required
+                  defaultValue={slugFromProjectType(draft.projectType ?? "")}
+                  onChange={(slug) =>
+                    saveBookingDraft({ projectType: projectTypeLabelFromSlug(slug) })
+                  }
                 />
 
                 <SelectField

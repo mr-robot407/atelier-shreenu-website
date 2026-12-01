@@ -121,6 +121,10 @@ function ThanksPageInner() {
       map_link?: string;
       razorpay_order_id?: string;
       razorpay_payment_id?: string;
+      phone?: string;
+      project_type?: string;
+      project_location?: string;
+      pin_code?: string;
     } | null = null;
     try {
       const raw = sessionStorage.getItem("as_pending_booking");

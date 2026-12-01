@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { bookingTermsFor } from "@/content/booking-terms";
 import { detectVariant } from "@/lib/ncr-pincodes";
+import {
+  loadBookingDraft,
+  saveBookingDraft,
+  PROJECT_TYPES,
+} from "@/lib/booking-form-store";
 
 type RazorpayResponse = {
   razorpay_payment_id: string;
@@ -191,10 +196,25 @@ function BookPageInner() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [projectType, setProjectType] = useState<string>("");
+  const [projectLocation, setProjectLocation] = useState("");
   const [sitePin, setSitePin] = useState("");
   const [siteAddress, setSiteAddress] = useState("");
   const [mapLink, setMapLink] = useState("");
   const [pinMismatch, setPinMismatch] = useState<string | null>(null);
+
+  // Prefill from the shared Contact ↔ Book draft if the visitor typed into
+  // the enquiry form earlier in this session. Agreed in the 24 Nov meeting.
+  useEffect(() => {
+    const draft = loadBookingDraft();
+    if (draft.name) setName(draft.name);
+    if (draft.email) setEmail(draft.email);
+    if (draft.phone) setPhone(draft.phone);
+    if (draft.projectType) setProjectType(draft.projectType);
+    if (draft.projectLocation) setProjectLocation(draft.projectLocation);
+    if (draft.pinCode) setSitePin(draft.pinCode);
+  }, []);
   const [status, setStatus] = useState<"idle" | "submitting" | "error">("idle");
   const [errMsg, setErrMsg] = useState<string>("");
 
@@ -204,9 +224,11 @@ function BookPageInner() {
   const holdRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    // Keep the previous slot grid visible while we refetch. The old grid
+    // dims via the `loading` flag instead of being swapped for a "Loading
+    // slots." line, which was reading as a flicker on every path change.
     let cancelled = false;
     setLoading(true);
-    setSlots([]);
     setSelectedSlot("");
     setHoldToken("");
     if (holdRef.current) holdRef.current.abort();
@@ -235,12 +257,22 @@ function BookPageInner() {
     setErrMsg("");
     setAckAll(false);
     setPinMismatch(null);
-    const params = new URLSearchParams();
-    const p = PATHS.find((x) => x.key === next)!;
-    params.set("kind", p.kind);
-    if (p.kind === "site_walkthrough") params.set("variant", p.variant);
-    if (testToken) params.set("test", testToken);
-    router.replace(`/book?${params.toString()}`, { scroll: false });
+    // Use the DOM History API directly so the URL stays in sync for sharing
+    // and the browser back button, but useSearchParams does not re-render
+    // the entire /book/ page on every PATH click (that re-render was
+    // visible as a flicker on the cards + the slot grid).
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams();
+      const p = PATHS.find((x) => x.key === next)!;
+      params.set("kind", p.kind);
+      if (p.kind === "site_walkthrough") params.set("variant", p.variant);
+      if (testToken) params.set("test", testToken);
+      window.history.replaceState(
+        null,
+        "",
+        `/book/?${params.toString()}`,
+      );
+    }
   }
 
   function selectSlot(slot: string) {
@@ -282,6 +314,10 @@ function BookPageInner() {
           first_name: name,
           slot_iso: selectedSlot,
           hold_token: holdToken,
+          phone,
+          project_type: projectType,
+          project_location: projectLocation,
+          pin_code: sitePin,
         }),
       });
       if (!res.ok) {
@@ -295,13 +331,22 @@ function BookPageInner() {
       );
     } catch {
       setStatus("error");
-      setErrMsg("Network error — please try again.");
+      setErrMsg("Network error. Please try again.");
     }
   }
 
   function openTerms(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedSlot || !name || !email) return;
+    if (
+      !selectedSlot ||
+      !name ||
+      !email ||
+      !phone ||
+      !projectType ||
+      !projectLocation ||
+      sitePin.length !== 6
+    )
+      return;
     setTermsOpen(true);
   }
 
@@ -324,6 +369,10 @@ function BookPageInner() {
           variant: path.variant,
           terms_accepted_at: new Date().toISOString(),
           hold_token: holdToken,
+          phone,
+          project_type: projectType,
+          project_location: projectLocation,
+          pin_code: sitePin,
           ...(testToken ? { test_token: testToken } : {}),
           ...(path.kind === "site_walkthrough" ? { site_address: siteAddress } : {}),
           ...(path.kind === "site_walkthrough" && mapLink ? { map_link: mapLink } : {}),
@@ -350,6 +399,10 @@ function BookPageInner() {
             booking_kind: path.kind,
             variant: path.variant,
             razorpay_order_id: order.order_id,
+            phone,
+            project_type: projectType,
+            project_location: projectLocation,
+            pin_code: sitePin,
             ...(path.kind === "site_walkthrough" ? { site_address: siteAddress } : {}),
             ...(path.kind === "site_walkthrough" && mapLink ? { map_link: mapLink } : {}),
           }),
@@ -421,7 +474,7 @@ function BookPageInner() {
         modal: {
           ondismiss: () => {
             setStatus("idle");
-            setErrMsg("Payment cancelled — try again whenever you are ready.");
+            setErrMsg("Payment cancelled. Try again whenever you are ready.");
           },
         },
       });
@@ -439,53 +492,80 @@ function BookPageInner() {
       setStatus("error");
       setErrMsg(
         (err as Error).message === "checkout.js failed to load"
-          ? "Could not reach the payment provider — check your connection and try again."
-          : "Network error — please try again.",
+          ? "Could not reach the payment provider. Check your connection and try again."
+          : "Network error. Please try again.",
       );
       setTermsOpen(false);
     }
   }
 
+  const inputBase =
+    "block w-full border border-stone bg-warm-ivory px-4 py-3 rounded-[8px] focus:outline-none focus:border-charcoal";
+  const fieldLabel = "block text-[13px] text-charcoal/70 mb-2";
+  const blockHeading =
+    "font-serif text-[22px] md:text-[24px] leading-tight text-charcoal";
+  const blockLabel = "text-[11px] uppercase tracking-[0.14em] text-warm-grey";
+
   return (
-    <main className="min-h-screen bg-warm-ivory font-sans text-charcoal">
+    <main className="min-h-screen overflow-x-hidden bg-warm-ivory font-sans text-charcoal">
       {testToken && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-900 text-center text-xs py-2 px-4 font-medium">
-          TEST MODE — paid tiers will charge ₹5 (requires matching
-          BOOKING_TEST_TOKEN server-side)
+          TEST MODE. Paid tiers charge Rs 5 (requires matching BOOKING_TEST_TOKEN).
         </div>
       )}
       <div className="max-w-3xl mx-auto px-6 py-16">
         <Link
           href="/"
-          className="text-micro text-warm-grey uppercase tracking-wide hover:text-charcoal transition-colors"
+          className="text-[11px] text-warm-grey uppercase tracking-[0.14em] hover:text-charcoal transition-colors"
         >
-          ← Return to atelier
+          Return to the atelier
         </Link>
 
-        <header className="mt-8 border-b border-stone/60 pb-6">
-          <p className="font-serif text-micro uppercase tracking-wide text-warm-grey">
-            Atelier Shreenu
-          </p>
-          <h1 className="font-serif text-4xl md:text-5xl mt-2 leading-tight">
-            Book a Conversation
+        {/* Letterhead header — the one quiet moment of the page. Reads like a
+            signed letter rather than a Calendly form. Hidden on mobile where
+            the viewport is too narrow for the two-column signed-letter shape
+            to land; the H1 + sub-head carry the opening instead. */}
+        <header className="mt-6 md:mt-10 border-b border-stone/60 pb-8 md:pb-10">
+          <div className="hidden md:flex md:flex-row md:items-start md:justify-between md:gap-10">
+            <div>
+              <p className="font-serif italic text-[20px] text-charcoal">
+                Atelier Shreenu
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-warm-grey">
+                Celebrity Homes, Palam Vihar<br />Gurugram, Haryana 122017
+              </p>
+            </div>
+            <div className="md:text-right">
+              <p className={blockLabel}>By appointment</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-charcoal/80">
+                Ranjeet Mukherjee, Architect<br />Shreenu Mukherjee, Interior Designer
+              </p>
+            </div>
+          </div>
+          <h1 className="mt-6 md:mt-10 font-serif text-[40px] md:text-[56px] leading-[1.05] text-charcoal">
+            Book a Discovery Call
           </h1>
-          <p className="mt-3 text-warm-grey">
-            Choose the format that best suits your project.
+          <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-charcoal/70">
+            Every project at Atelier Shreenu begins here, by appointment.
           </p>
         </header>
 
-        <section className="mt-8">
-          <div className="flex items-baseline justify-between mb-3">
-            <p className="text-micro uppercase tracking-wide text-warm-grey">
-              Format
-            </p>
+        {/* ── Block 1: The appointment ───────────────────────────────────── */}
+        <section className="mt-12">
+          <div className="mb-6 flex flex-col gap-2 md:flex-row md:items-baseline md:justify-between md:gap-6">
+            <h2 className={blockHeading}>The appointment</h2>
             {locked && (
-              <p className="text-micro tracking-wide text-warm-grey">
-                Locked from your enquiry — <a href="/book" className="underline hover:text-charcoal">change</a>
+              <p className="text-[11px] tracking-[0.12em] text-warm-grey">
+                Locked from your enquiry.{" "}
+                <a href="/book" className="underline hover:text-charcoal">
+                  Change
+                </a>
               </p>
             )}
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+
+          <p className={`${blockLabel} mb-3`}>Choose the kind</p>
+          <div className="grid gap-3">
             {PATHS.map((p) => {
               const active = p.key === pathKey;
               const dimmed = locked && !active;
@@ -496,166 +576,248 @@ function BookPageInner() {
                   onClick={() => selectPath(p.key)}
                   disabled={dimmed}
                   aria-disabled={dimmed}
-                  className={`text-left border p-4 transition-colors ${
+                  className={`text-left border p-5 rounded-[12px] transition-colors ${
                     active
                       ? "border-charcoal bg-charcoal text-warm-ivory"
                       : dimmed
-                      ? "border-stone/40 bg-warm-ivory grayscale opacity-40 cursor-not-allowed"
-                      : "border-stone bg-warm-ivory hover:border-charcoal"
+                        ? "border-stone/40 bg-warm-ivory opacity-40 cursor-not-allowed"
+                        : "border-stone bg-warm-ivory hover:border-charcoal"
                   }`}
                 >
+                  <div className="flex flex-col gap-1.5 md:flex-row md:items-baseline md:justify-between md:gap-6">
+                    <p
+                      className={`font-serif text-[20px] leading-snug ${
+                        active ? "text-warm-ivory" : "text-charcoal"
+                      }`}
+                    >
+                      {p.title}
+                    </p>
+                    <p
+                      className={`text-[12px] tracking-[0.1em] uppercase md:shrink-0 ${
+                        active ? "text-warm-ivory/75" : "text-warm-grey"
+                      }`}
+                    >
+                      {p.duration}, {p.price}
+                    </p>
+                  </div>
                   <p
-                    className={`font-serif text-lg leading-snug ${
-                      active ? "text-warm-ivory" : "text-charcoal"
-                    }`}
-                  >
-                    {p.title}
-                  </p>
-                  <p
-                    className={`text-sm mt-1 ${
+                    className={`mt-2 text-[14px] leading-relaxed ${
                       active ? "text-warm-ivory/80" : "text-warm-grey"
                     }`}
                   >
                     {p.sub}
                   </p>
-                  <p
-                    className={`text-xs mt-3 uppercase tracking-wide ${
-                      active ? "text-warm-ivory/80" : "text-warm-grey"
-                    }`}
-                  >
-                    {p.duration} · {p.price}
-                  </p>
                 </button>
               );
             })}
           </div>
-        </section>
 
-        <section className="mt-8">
-          <label
-            htmlFor="date"
-            className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-          >
-            Choose a date
-          </label>
-          <input
-            id="date"
-            type="date"
-            min={minDate}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="border border-stone bg-warm-ivory px-4 py-3 font-sans w-full sm:w-auto focus:outline-none focus:border-charcoal"
-          />
-          <p className="mt-2 text-sm text-warm-grey">
-            {formatDateLabel(date)} · IST · Mon–Sat only
-          </p>
-        </section>
-
-        <section className="mt-8">
-          <p className="text-micro uppercase tracking-wide text-warm-grey mb-3">
-            Available times
-          </p>
-          {loading ? (
-            <p className="text-warm-grey">Loading slots…</p>
-          ) : slots.length === 0 ? (
-            <p className="text-warm-grey">
-              No slots available on this date. Please choose another.
-            </p>
-          ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {slots.map((slot) => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => selectSlot(slot)}
-                  className={`border py-3 text-sm transition-colors ${
-                    selectedSlot === slot
-                      ? "border-charcoal bg-charcoal text-warm-ivory"
-                      : "border-stone bg-warm-ivory hover:border-charcoal"
-                  }`}
-                >
-                  {formatSlot(slot)}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <form
-          onSubmit={isPaid ? openTerms : confirmDiscovery}
-          className="mt-10 space-y-5"
-        >
-          <div>
-            <label
-              htmlFor="name"
-              className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-            >
-              Your name
-            </label>
-            <input
-              id="name"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="border border-stone bg-warm-ivory px-4 py-3 w-full focus:outline-none focus:border-charcoal"
-              placeholder="Full name"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-            >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="border border-stone bg-warm-ivory px-4 py-3 w-full focus:outline-none focus:border-charcoal"
-              placeholder="you@example.com"
-            />
-          </div>
-          {path.kind === "site_walkthrough" && (
+          <div className="mt-8 grid gap-6 md:grid-cols-[auto,1fr] md:items-end">
             <div>
-              <label
-                htmlFor="sitePin"
-                className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-              >
-                Site pin code
+              <label htmlFor="date" className={blockLabel}>
+                Pick a date
               </label>
               <input
-                id="sitePin"
-                required
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                value={sitePin}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-                  setSitePin(v);
-                  setPinMismatch(null);
-                  if (v.length === 6) {
-                    const detected = detectVariant(v);
-                    if (detected && detected !== path.variant) {
-                      const label = detected === "ncr" ? "Within NCR" : "Outside NCR";
-                      setPinMismatch(label);
-                    }
-                  }
-                }}
-                className="border border-stone bg-warm-ivory px-4 py-3 w-full focus:outline-none focus:border-charcoal"
-                placeholder="110001"
+                id="date"
+                type="date"
+                min={minDate}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className={`${inputBase} mt-2 w-full sm:w-auto`}
               />
+            </div>
+            <p className="text-[13px] text-warm-grey">
+              {formatDateLabel(date)}, IST, Monday to Saturday
+            </p>
+          </div>
+
+          <div className="mt-6">
+            <p className={`${blockLabel} mb-3`}>Pick a time</p>
+            {slots.length === 0 && !loading ? (
+              <p className="text-[14px] text-warm-grey">
+                No slots available on this date. Please choose another.
+              </p>
+            ) : (
+              <div
+                aria-busy={loading}
+                className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 transition-opacity duration-150 ${
+                  loading ? "opacity-50 pointer-events-none" : "opacity-100"
+                }`}
+              >
+                {slots.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => selectSlot(slot)}
+                    disabled={loading}
+                    className={`border py-3 text-[14px] rounded-[8px] transition-colors ${
+                      selectedSlot === slot
+                        ? "border-charcoal bg-charcoal text-warm-ivory"
+                        : "border-stone bg-warm-ivory hover:border-charcoal"
+                    }`}
+                  >
+                    {formatSlot(slot)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ── Block 2 + 3 + 4: form, grouped visually ─────────────────────── */}
+        <form
+          onSubmit={isPaid ? openTerms : confirmDiscovery}
+          className="mt-14 space-y-12"
+        >
+          {/* Your details */}
+          <section>
+            <h2 className={`${blockHeading} mb-6`}>Your details</h2>
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="name" className={fieldLabel}>
+                  Name
+                </label>
+                <input
+                  id="name"
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    saveBookingDraft({ name: e.target.value });
+                  }}
+                  className={inputBase}
+                  placeholder="Full name"
+                  autoComplete="name"
+                />
+              </div>
+              <div>
+                <label htmlFor="email" className={fieldLabel}>
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    saveBookingDraft({ email: e.target.value });
+                  }}
+                  className={inputBase}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                />
+              </div>
+              <div>
+                <label htmlFor="phone" className={fieldLabel}>
+                  Phone
+                </label>
+                <input
+                  id="phone"
+                  type="tel"
+                  required
+                  inputMode="tel"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    saveBookingDraft({ phone: e.target.value });
+                  }}
+                  className={inputBase}
+                  placeholder="+91 98 1234 5678"
+                  autoComplete="tel"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* The project */}
+          <section>
+            <h2 className={`${blockHeading} mb-6`}>The project</h2>
+            <div className="space-y-5">
+              <div>
+                <label htmlFor="projectType" className={fieldLabel}>
+                  Project type
+                </label>
+                <select
+                  id="projectType"
+                  required
+                  value={projectType}
+                  onChange={(e) => {
+                    setProjectType(e.target.value);
+                    saveBookingDraft({ projectType: e.target.value });
+                  }}
+                  className={inputBase}
+                >
+                  <option value="" disabled>
+                    Select project type
+                  </option>
+                  {PROJECT_TYPES.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-5 md:grid-cols-[1fr,auto]">
+                <div>
+                  <label htmlFor="projectLocation" className={fieldLabel}>
+                    Project location
+                  </label>
+                  <input
+                    id="projectLocation"
+                    required
+                    value={projectLocation}
+                    onChange={(e) => {
+                      setProjectLocation(e.target.value);
+                      saveBookingDraft({ projectLocation: e.target.value });
+                    }}
+                    className={inputBase}
+                    placeholder="City, state"
+                    autoComplete="address-level2"
+                  />
+                </div>
+                <div className="md:w-[180px]">
+                  <label htmlFor="sitePin" className={fieldLabel}>
+                    Pin code
+                  </label>
+                  <input
+                    id="sitePin"
+                    required
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={sitePin}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setSitePin(v);
+                      saveBookingDraft({ pinCode: v });
+                      setPinMismatch(null);
+                      if (v.length === 6 && path.kind === "site_walkthrough") {
+                        const detected = detectVariant(v);
+                        if (detected && detected !== path.variant) {
+                          const label =
+                            detected === "ncr" ? "Within NCR" : "Outside NCR";
+                          setPinMismatch(label);
+                        }
+                      }
+                    }}
+                    className={inputBase}
+                    placeholder="110001"
+                    autoComplete="postal-code"
+                  />
+                </div>
+              </div>
               {pinMismatch && (
-                <p className="mt-2 text-sm text-burgundy">
+                <p className="text-[13px] text-burgundy">
                   This pin code falls under <strong>{pinMismatch}</strong>.{" "}
                   <button
                     type="button"
                     className="underline"
                     onClick={() => {
-                      const target = pinMismatch === "Within NCR" ? "site_visit_ncr" : "site_visit_outside";
+                      const target =
+                        pinMismatch === "Within NCR"
+                          ? "site_visit_ncr"
+                          : "site_visit_outside";
                       selectPath(target as Path);
                       setPinMismatch(null);
                     }}
@@ -665,70 +827,74 @@ function BookPageInner() {
                 </p>
               )}
             </div>
-          )}
+          </section>
+
+          {/* The site — only for site visits */}
           {path.kind === "site_walkthrough" && (
-            <div>
-              <label
-                htmlFor="siteAddress"
-                className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-              >
-                Site address
-              </label>
-              <input
-                id="siteAddress"
-                required
-                value={siteAddress}
-                onChange={(e) => setSiteAddress(e.target.value)}
-                className="border border-stone bg-warm-ivory px-4 py-3 w-full focus:outline-none focus:border-charcoal"
-                placeholder="Full site address"
-              />
-            </div>
+            <section>
+              <h2 className={`${blockHeading} mb-6`}>The site</h2>
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="siteAddress" className={fieldLabel}>
+                    Site address
+                  </label>
+                  <input
+                    id="siteAddress"
+                    required
+                    value={siteAddress}
+                    onChange={(e) => setSiteAddress(e.target.value)}
+                    className={inputBase}
+                    placeholder="Full site address"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="mapLink" className={fieldLabel}>
+                    Map link{" "}
+                    <span className="text-charcoal/40">(optional)</span>
+                  </label>
+                  <input
+                    id="mapLink"
+                    type="url"
+                    value={mapLink}
+                    onChange={(e) => setMapLink(e.target.value)}
+                    className={inputBase}
+                    placeholder="https://maps.google.com/..."
+                  />
+                </div>
+              </div>
+            </section>
           )}
-          {path.kind === "site_walkthrough" && (
-            <div>
-              <label
-                htmlFor="mapLink"
-                className="block text-micro uppercase tracking-wide text-warm-grey mb-2"
-              >
-                Map link (optional)
-              </label>
-              <input
-                id="mapLink"
-                type="url"
-                value={mapLink}
-                onChange={(e) => setMapLink(e.target.value)}
-                className="border border-stone bg-warm-ivory px-4 py-3 w-full focus:outline-none focus:border-charcoal"
-                placeholder="https://maps.google.com/..."
-              />
-            </div>
-          )}
-          <div className="pt-4">
+
+          <div className="pt-2">
             <button
               type="submit"
               disabled={
                 !selectedSlot ||
                 !name ||
                 !email ||
-                (path.kind === "site_walkthrough" && sitePin.length !== 6) ||
+                !phone ||
+                !projectType ||
+                !projectLocation ||
+                sitePin.length !== 6 ||
                 (path.kind === "site_walkthrough" && !siteAddress) ||
                 status === "submitting"
               }
-              className="bg-charcoal text-warm-ivory px-8 py-3 text-micro uppercase tracking-wide disabled:opacity-40"
+              className="w-full md:w-auto bg-charcoal text-warm-ivory px-10 py-4 rounded-[8px] text-[13px] uppercase tracking-[0.14em] disabled:opacity-40 hover:bg-burgundy transition-colors"
             >
               {status === "submitting"
                 ? isPaid
-                  ? "Creating payment link…"
-                  : "Confirming…"
-                : isPaid
-                ? "Review & accept terms →"
-                : "Confirm discovery call →"}
+                  ? "Setting up payment"
+                  : "Confirming"
+                : "Book this appointment"}
             </button>
             {status === "error" && (
-              <p className="mt-3 text-burgundy text-sm">{errMsg}</p>
+              <p className="mt-3 max-w-[52ch] text-burgundy text-[14px] leading-relaxed">
+                {errMsg}
+              </p>
             )}
-            <p className="mt-3 text-xs text-warm-grey">
+            <p className="mt-4 max-w-[52ch] text-[13px] leading-relaxed text-warm-grey">
               {isPaid
-                ? "You will be asked to accept the studio's pre-signing terms before being redirected to Razorpay. The booking confirms once payment is captured; a receipt and calendar invite will be emailed to you."
+                ? "Paid tiers ask you to accept the studio's pre-signing terms, then a Razorpay payment. The booking confirms once the payment is captured. A receipt and calendar invite follow by email."
                 : "A confirmation email with a calendar invite will be sent to the address above."}
             </p>
           </div>
@@ -805,9 +971,8 @@ function TermsModal(props: {
               className="mt-1 h-4 w-4 accent-charcoal"
             />
             <span className="text-sm">
-              I agree — I have read and accept the 90-day confirmation credit
-              policy, the cancellation &amp; refund policy, and the terms set
-              out above.
+              I have read and accept the 90-day confirmation credit policy, the
+              cancellation and refund policy, and the terms set out above.
             </span>
           </label>
         </div>

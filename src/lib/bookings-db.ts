@@ -53,6 +53,12 @@ export type BookingRow = {
   slotIso: string;
   bookingKind: BookingKind;
   variant: BookingVariant;
+  // Agreed in the 24 Nov site-updates meeting: these are now mandatory for
+  // every paid tier, so the studio always gets the full brief on notify.
+  phone?: string;
+  projectType?: string;
+  projectLocation?: string;
+  pinCode?: string;
   siteAddress?: string;
   mapLink?: string;
   amountPaise: number;

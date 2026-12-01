@@ -41,6 +41,10 @@ export async function POST(req: NextRequest) {
     map_link?: string;
     razorpay_order_id?: string;
     razorpay_payment_id?: string;
+    phone?: string;
+    project_type?: string;
+    project_location?: string;
+    pin_code?: string;
   };
   try {
     data = await req.json();
@@ -57,6 +61,10 @@ export async function POST(req: NextRequest) {
   const mapLink = (data.map_link ?? "").trim();
   const orderId = (data.razorpay_order_id ?? "").trim();
   const paymentId = (data.razorpay_payment_id ?? "").trim();
+  const phone = (data.phone ?? "").trim();
+  const projectType = (data.project_type ?? "").trim();
+  const projectLocation = (data.project_location ?? "").trim();
+  const pinCode = (data.pin_code ?? "").trim();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
@@ -85,6 +93,10 @@ export async function POST(req: NextRequest) {
     variant: variant as PaidBookingVariant,
     ...(siteAddress ? { siteAddress } : {}),
     ...(mapLink ? { mapLink } : {}),
+    ...(phone ? { phone } : {}),
+    ...(projectType ? { projectType } : {}),
+    ...(projectLocation ? { projectLocation } : {}),
+    ...(pinCode ? { pinCode } : {}),
   };
 
   const result = await sendPaidBookingNotifications(input);

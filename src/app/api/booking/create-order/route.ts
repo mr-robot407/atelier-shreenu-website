@@ -52,6 +52,10 @@ export async function POST(req: NextRequest) {
     test_token?: string;
     site_address?: string;
     map_link?: string;
+    phone?: string;
+    project_type?: string;
+    project_location?: string;
+    pin_code?: string;
   };
   try {
     data = await req.json();
@@ -68,6 +72,10 @@ export async function POST(req: NextRequest) {
   const holdToken = (data.hold_token ?? "").trim();
   const siteAddress = (data.site_address ?? "").trim();
   const mapLink = (data.map_link ?? "").trim();
+  const phone = (data.phone ?? "").trim();
+  const projectType = (data.project_type ?? "").trim();
+  const projectLocation = (data.project_location ?? "").trim();
+  const pinCode = (data.pin_code ?? "").trim();
 
   if (!termsAcceptedAt || Number.isNaN(Date.parse(termsAcceptedAt))) {
     return NextResponse.json(
@@ -132,6 +140,10 @@ export async function POST(req: NextRequest) {
         terms_accepted_at: termsAcceptedAt,
         ...(holdToken ? { hold_token: holdToken } : {}),
         ...(isTest ? { test: "1" } : {}),
+        ...(phone ? { phone } : {}),
+        ...(projectType ? { project_type: projectType } : {}),
+        ...(projectLocation ? { project_location: projectLocation } : {}),
+        ...(pinCode ? { pin_code: pinCode } : {}),
         ...(siteAddress ? { site_address: siteAddress } : {}),
         ...(mapLink ? { map_link: mapLink } : {}),
       },
@@ -149,6 +161,10 @@ export async function POST(req: NextRequest) {
         slotIso,
         bookingKind: kind as BookingKind,
         variant: variant as BookingVariant,
+        ...(phone ? { phone } : {}),
+        ...(projectType ? { projectType } : {}),
+        ...(projectLocation ? { projectLocation } : {}),
+        ...(pinCode ? { pinCode } : {}),
         ...(siteAddress ? { siteAddress } : {}),
         ...(mapLink ? { mapLink } : {}),
         amountPaise,

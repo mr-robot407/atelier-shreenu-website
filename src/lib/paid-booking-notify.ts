@@ -119,6 +119,10 @@ export type PaidBookingNotifyInput = {
   variant: PaidBookingVariant;
   siteAddress?: string;
   mapLink?: string;
+  phone?: string;
+  projectType?: string;
+  projectLocation?: string;
+  pinCode?: string;
 };
 
 export type PaidBookingNotifyResult = {
@@ -130,7 +134,19 @@ export type PaidBookingNotifyResult = {
 export async function sendPaidBookingNotifications(
   input: PaidBookingNotifyInput,
 ): Promise<PaidBookingNotifyResult> {
-  const { email, firstName, slotIso, bookingKind, variant, siteAddress, mapLink } = input;
+  const {
+    email,
+    firstName,
+    slotIso,
+    bookingKind,
+    variant,
+    siteAddress,
+    mapLink,
+    phone,
+    projectType,
+    projectLocation,
+    pinCode,
+  } = input;
   const durationMin = DURATION_BY_KIND[bookingKind][variant];
   const slotLabel = formatIstSlot(slotIso);
   const termsBlocks = bookingTermsFor(bookingKind as BookingKind, variant as BookingVariant);
@@ -196,12 +212,19 @@ export async function sendPaidBookingNotifications(
   const notifyText = [
     `A paid booking has been confirmed through ateliershreenu.com/book.`,
     ``,
-    `Type:   ${summary}`,
-    `Client: ${firstName || "Guest"}`,
-    `Email:  ${email}`,
-    `Slot:   ${slotLabel} IST (${durationMin} minutes)`,
-    ...(siteAddress ? [`Site:   ${siteAddress}`] : []),
-    ...(mapLink ? [`Map:    ${mapLink}`] : []),
+    `Type:      ${summary}`,
+    `Client:    ${firstName || "Guest"}`,
+    `Email:     ${email}`,
+    ...(phone ? [`Phone:     ${phone}`] : []),
+    ...(projectType ? [`Project:   ${projectType}`] : []),
+    ...(projectLocation
+      ? [`Location:  ${projectLocation}${pinCode ? ` (${pinCode})` : ""}`]
+      : pinCode
+        ? [`Pin code:  ${pinCode}`]
+        : []),
+    `Slot:      ${slotLabel} IST (${durationMin} minutes)`,
+    ...(siteAddress ? [`Site:      ${siteAddress}`] : []),
+    ...(mapLink ? [`Map:       ${mapLink}`] : []),
     ``,
     `The .ics attachment adds the appointment to your calendar. Payment was`,
     `handled by Razorpay; the receipt is dispatched separately by Razorpay.`,

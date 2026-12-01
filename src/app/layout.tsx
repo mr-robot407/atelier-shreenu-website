@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { serif, sans } from "@/styles/fonts";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
-import { OrgJsonLd } from "@/components/seo/OrgJsonLd";
 import Script from "next/script";
 import "./globals.css";
+
+const HOMEPAGE_DESCRIPTION =
+  "Atelier Shreenu, formerly The Vrindavan Project, designs luxury second homes and farmhouses in Delhi NCR and the hills, and high end interiors in Gurugram.";
+
+const HOMEPAGE_TITLE =
+  "Atelier Shreenu by The Vrindavan Project | Interior Design and Architecture";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://ateliershreenu.com"),
   title: {
-    default: "Atelier Shreenu by The Vrindavan Project | Interior Design and Architecture",
-    template: "%s · Atelier Shreenu",
+    default: HOMEPAGE_TITLE,
+    template: "%s | Atelier Shreenu",
   },
-  description:
-    "Architecture and interior design studio based in Gurugram, specialising in residential, hospitality, and ecologically sensitive design across India. By Ranjeet & Shreenu Mukherjee.",
+  description: HOMEPAGE_DESCRIPTION,
   alternates: {
     canonical: "/",
     types: {
@@ -21,45 +25,30 @@ export const metadata: Metadata = {
       ],
     },
   },
-  keywords: [
-    "architecture firm Gurugram",
-    "interior designer Delhi NCR",
-    "luxury farmhouse design India",
-    "sustainable architect",
-    "residential architect Gurgaon",
-    "Ranjeet Mukherjee architect",
-    "Shreenu Mukherjee interior designer",
-    "Atelier Shreenu",
-  ],
   authors: [{ name: "Atelier Shreenu" }],
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: "https://ateliershreenu.com",
     siteName: "Atelier Shreenu",
-    title: "Atelier Shreenu by The Vrindavan Project | Interior Design and Architecture",
-    description:
-      "Design for those who live with intention. Architecture and interiors rooted in place, by Shreenu & Ranjeet Mukherjee.",
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
     images: [
       {
         url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "Atelier Shreenu",
+        alt: "Atelier Shreenu, architecture and interior design studio, Gurugram.",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Atelier Shreenu by The Vrindavan Project | Interior Design and Architecture",
-    description:
-      "Design for those who live with intention. Architecture and interiors rooted in place, by Shreenu & Ranjeet Mukherjee.",
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: "index, follow, max-image-preview:large, max-snippet:-1",
   verification: {
     other: {
       "msvalidate.01": "F926DEBEE0CF557BE49CACD930DC68B6",
@@ -70,7 +59,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en-IN" className={`${serif.variable} ${sans.variable}`}>
       <head>
         {/* Google Tag Manager */}
         <Script id="gtm-init" strategy="afterInteractive">
@@ -161,7 +150,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             alt=""
           />
         </noscript>
-        <OrgJsonLd />
       </body>
     </html>
   );

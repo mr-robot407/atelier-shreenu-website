@@ -1,4 +1,4 @@
-import { listPublishedPosts, isIndexable } from "@/lib/dynamodb";
+import { listPublishedPosts, isIndexable, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 
 export const revalidate = 3600;
@@ -20,32 +20,50 @@ const AUTHOR_NAMES = {
   shreenu: "Shreenu Mukherjee",
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  design: "Design",
+  lifestyle: "Lifestyle",
+  insights: "Insights",
+};
+
+function postTimestamp(post: Post): string {
+  return post.updatedAt ?? post.publishedAt ?? post.createdAt ?? new Date().toISOString();
+}
+
 export async function GET() {
   let posts = await listPublishedPosts().catch(() => []);
   posts = filterRedirectedSlugs(posts).filter(isIndexable);
 
-  const updated =
-    posts[0]?.updatedAt ??
-    posts[0]?.publishedAt ??
-    posts[0]?.createdAt ??
-    new Date().toISOString();
+  const feedUpdated = posts.length
+    ? postTimestamp(posts[0])
+    : new Date().toISOString();
 
   const entries = posts
     .map((post) => {
       const url = `${SITE_URL}/blog/${post.slug}/`;
       const published = post.publishedAt ?? post.createdAt;
-      const modified = post.updatedAt ?? published;
+      const modified = postTimestamp(post);
       const authorName = AUTHOR_NAMES[post.author ?? "ranjeet"];
-      const category = post.tags?.[0] ?? "";
+      const categorySlug = post.tags?.[0] ?? "";
+      const categoryLabel = CATEGORY_LABELS[categorySlug] ?? categorySlug;
+      const summary = escapeXml(post.excerpt ?? "");
+      // Atom <content type="html"> carries the full post body so readers that
+      // want the whole piece don't have to re-fetch the page.
+      const contentHtml = escapeXml(post.content ?? "");
       return `  <entry>
     <title>${escapeXml(post.title)}</title>
-    <link href="${url}" />
+    <link rel="alternate" type="text/html" href="${url}" />
     <id>${url}</id>
     <published>${published}</published>
     <updated>${modified}</updated>
-    <author><name>${escapeXml(authorName)}</name></author>${category ? `
-    <category term="${escapeXml(category)}" />` : ""}
-    <summary>${escapeXml(post.excerpt ?? "")}</summary>
+    <author><name>${escapeXml(authorName)}</name></author>${
+      categoryLabel
+        ? `
+    <category term="${escapeXml(categorySlug)}" label="${escapeXml(categoryLabel)}" />`
+        : ""
+    }
+    <summary>${summary}</summary>
+    <content type="html">${contentHtml}</content>
   </entry>`;
     })
     .join("\n");
@@ -53,11 +71,11 @@ export async function GET() {
   const atom = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-IN">
   <title>The Atelier Shreenu Blog</title>
-  <subtitle>Ideas, references, and perspectives from the studio.</subtitle>
-  <link href="${SITE_URL}/blog/" />
+  <subtitle>Notes on second homes and interiors from the studio.</subtitle>
+  <link rel="alternate" type="text/html" href="${SITE_URL}/blog/" />
   <link rel="self" type="application/atom+xml" href="${FEED_ID}" />
   <id>${FEED_ID}</id>
-  <updated>${updated}</updated>
+  <updated>${feedUpdated}</updated>
   <author><name>Atelier Shreenu</name><email>info@ateliershreenu.com</email></author>
   <rights>© ${new Date().getFullYear()} Atelier Shreenu</rights>
 ${entries}

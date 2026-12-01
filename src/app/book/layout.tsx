@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { SiteJsonLd } from "@/components/seo/OrgJsonLd";
 
-const title = "Book a Discovery Call — Atelier Shreenu";
+const title = "Book a Discovery Call";
 const description =
-  "Book a complimentary Discovery Call, a paid Project Discussion, or a Site Walkthrough with Atelier Shreenu. The studio's first step for new enquiries.";
+  "Atelier Shreenu works by appointment. Every project begins with a Discovery Call to see whether the studio and the family are the right fit.";
 
 export const metadata: Metadata = {
   title,
@@ -11,16 +12,32 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://ateliershreenu.com/book/",
-    title,
+    title: `${title} | Atelier Shreenu`,
     description,
   },
   twitter: {
     card: "summary_large_image",
-    title,
+    title: `${title} | Atelier Shreenu`,
     description,
   },
 };
 
 export default function BookLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return (
+    <>
+      <section className="sr-only">
+        <h1>Book a Discovery Call with Atelier Shreenu</h1>
+        <p>
+          Atelier Shreenu works by appointment. Every project begins with a
+          Discovery Call, a short conversation in which the studio and the
+          family decide together whether to go further. The studio designs
+          second homes and farmhouses, and high end interiors in cities. A note
+          on where the property is and when you hope to begin helps the first
+          call.
+        </p>
+      </section>
+      {children}
+      <SiteJsonLd />
+    </>
+  );
 }

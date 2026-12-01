@@ -21,9 +21,7 @@ export default function PostCard({ post }: { post: Post }) {
 
   return (
     <Link
-      href={`/blog/${post.slug}`}
-      target="_blank"
-      rel="noopener noreferrer"
+      href={`/blog/${post.slug}/`}
       className="group block bg-parchment focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy"
     >
       <div

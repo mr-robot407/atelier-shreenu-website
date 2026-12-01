@@ -1,40 +1,37 @@
 import type { MetadataRoute } from "next";
-import { listPublishedPosts, isIndexable } from "@/lib/dynamodb";
+import { listPublishedPosts, isIndexable, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 
 export const revalidate = 3600;
 
 const BASE_URL = "https://ateliershreenu.com";
 
+function postTimestamp(post: Post): Date {
+  const iso =
+    post.updatedAt ?? post.publishedAt ?? post.createdAt ?? new Date().toISOString();
+  return new Date(iso);
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
-
-  const staticEntries: MetadataRoute.Sitemap = [
-    {
-      url: `${BASE_URL}/`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 1.0,
-    },
-    {
-      url: `${BASE_URL}/blog/`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-  ];
-
+  let posts: Post[] = [];
   try {
-    const posts = filterRedirectedSlugs(await listPublishedPosts()).filter(isIndexable);
-    const postEntries: MetadataRoute.Sitemap = posts.map((post) => ({
-      url: `${BASE_URL}/blog/${post.slug}/`,
-      lastModified: new Date(post.updatedAt ?? post.publishedAt ?? now),
-      changeFrequency: "monthly",
-      priority: 0.7,
-    }));
-    return [...staticEntries, ...postEntries];
+    posts = filterRedirectedSlugs(await listPublishedPosts()).filter(isIndexable);
   } catch (err) {
     console.error("sitemap: failed to load posts", err);
-    return staticEntries;
   }
+
+  const newestPostTime = posts.length ? postTimestamp(posts[0]) : new Date();
+
+  const staticEntries: MetadataRoute.Sitemap = [
+    { url: `${BASE_URL}/`, lastModified: newestPostTime },
+    { url: `${BASE_URL}/blog/`, lastModified: newestPostTime },
+    { url: `${BASE_URL}/book/`, lastModified: newestPostTime },
+  ];
+
+  const postEntries: MetadataRoute.Sitemap = posts.map((post) => ({
+    url: `${BASE_URL}/blog/${post.slug}/`,
+    lastModified: postTimestamp(post),
+  }));
+
+  return [...staticEntries, ...postEntries];
 }

@@ -17,6 +17,18 @@ const AUTHOR_ENTITIES = {
   shreenu: { "@id": "https://ateliershreenu.com/#shreenu", name: "Shreenu Mukherjee" },
 };
 
+const BRAND_SUFFIX = " | Atelier Shreenu";
+const MAX_TITLE = 65;
+
+function buildPostTitle(headline: string): string {
+  const withBrand = `${headline}${BRAND_SUFFIX}`;
+  if (withBrand.length <= MAX_TITLE) return withBrand;
+  if (headline.length <= MAX_TITLE) return headline;
+  const colonIdx = headline.indexOf(":");
+  if (colonIdx > 0 && colonIdx <= MAX_TITLE) return headline.slice(0, colonIdx);
+  return headline;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -24,22 +36,34 @@ export async function generateMetadata({
 }) {
   const post = await getPostBySlug(params.slug);
   if (!post) return {};
-  const url = post.canonicalUrl?.trim() || `https://ateliershreenu.com/blog/${post.slug}/`;
+  const canonical =
+    post.canonicalUrl?.trim() || `https://ateliershreenu.com/blog/${post.slug}/`;
   const images = post.coverImage ? [post.coverImage] : [];
-  const title = post.seoTitle?.trim() || post.title;
+  // CMS overrides win when set; otherwise fall back to the branded ≤65-char
+  // helper (241126 C1) for the title and to the excerpt for the description.
+  const title = post.seoTitle?.trim() || buildPostTitle(post.title);
   const description = post.seoDescription?.trim() || post.excerpt;
+  const publishedTime = post.publishedAt ?? post.createdAt;
+  const modifiedTime = post.updatedAt ?? publishedTime;
+  const category = (post.tags?.[0] ?? "") as string;
+  const articleSection =
+    category && CATEGORY_LABELS[category] ? CATEGORY_LABELS[category] : undefined;
+  const authorKey = post.author ?? "ranjeet";
   return {
-    // A custom SEO title is used as-is; the default keeps the " — The Blog" suffix.
-    title: post.seoTitle?.trim() ? { absolute: title } : `${post.title} — The Blog`,
+    title: { absolute: title },
     description,
-    alternates: { canonical: url },
+    alternates: { canonical },
     ...(post.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "article",
-      url,
+      url: canonical,
       title,
       description,
       images,
+      publishedTime,
+      modifiedTime,
+      authors: [AUTHOR_ENTITIES[authorKey].name],
+      section: articleSection,
     },
     twitter: {
       card: "summary_large_image",
@@ -83,6 +107,13 @@ export default async function PostPage({
   const articleSection = category && CATEGORY_LABELS[category] ? CATEGORY_LABELS[category] : undefined;
   const postUrl = `https://ateliershreenu.com/blog/${post.slug}/`;
 
+  const wordCount = (post.content ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z]+;/gi, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+
   const blogPostingSchema = {
     "@context": "https://schema.org",
     "@graph": [
@@ -101,10 +132,20 @@ export default async function PostPage({
         mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
         headline: post.title,
         description: post.excerpt,
-        ...(post.coverImage ? { image: post.coverImage } : {}),
+        ...(post.coverImage
+          ? {
+              image: {
+                "@type": "ImageObject",
+                url: post.coverImage,
+                width: 1200,
+                height: 800,
+              },
+            }
+          : {}),
         datePublished: post.publishedAt ?? post.createdAt,
         dateModified: post.updatedAt ?? post.publishedAt ?? post.createdAt,
         ...(articleSection ? { articleSection } : {}),
+        wordCount,
         inLanguage: "en-IN",
         author: { "@id": AUTHOR_ENTITIES[authorKey]["@id"] },
         publisher: { "@id": "https://ateliershreenu.com/#organization" },

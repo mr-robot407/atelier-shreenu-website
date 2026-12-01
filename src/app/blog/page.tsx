@@ -33,10 +33,12 @@ const CATEGORY_META: Record<string, { title: string; description: string; intro:
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: { category?: string };
+  searchParams: { category?: string; page?: string };
 }): Promise<Metadata> {
   const cat = searchParams.category ?? "";
+  const pageNum = Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1);
   const blogUrl = "https://ateliershreenu.com/blog/";
+  const canonical = pageNum > 1 ? `/blog/?page=${pageNum}` : "/blog/";
   if (cat && CATEGORY_META[cat]) {
     const meta = CATEGORY_META[cat];
     return {
@@ -57,13 +59,23 @@ export async function generateMetadata({
       },
     };
   }
-  const title = "The Blog — Atelier Shreenu";
+  const title =
+    "The Atelier Shreenu Blog: Notes on Second Homes and Interiors";
   const description =
-    "Ideas, references, and perspectives from the studio of Atelier Shreenu.";
+    "Notes from Atelier Shreenu on designing second homes, farmhouses and high end interiors in Delhi NCR and the hills, with built work and press.";
   return {
-    title: "The Blog",
+    title: {
+      absolute: title,
+    },
     description,
-    alternates: { canonical: "/blog/" },
+    alternates: {
+      canonical,
+      types: {
+        "application/atom+xml": [
+          { url: "/feed.xml", title: "The Atelier Shreenu Blog" },
+        ],
+      },
+    },
     openGraph: {
       type: "website",
       url: blogUrl,
@@ -81,7 +93,7 @@ export async function generateMetadata({
 export default async function BlogPage({
   searchParams,
 }: {
-  searchParams: { category?: string };
+  searchParams: { category?: string; page?: string };
 }) {
   let allPosts: Post[] = [];
   try {
@@ -90,6 +102,7 @@ export default async function BlogPage({
     console.error("DynamoDB error:", err);
   }
   const activeCategory = searchParams.category ?? "";
+  const page = Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1);
 
   const posts = activeCategory
     ? allPosts.filter((p) => p.tags?.[0] === activeCategory)
@@ -100,8 +113,40 @@ export default async function BlogPage({
 
   const categoryMeta = activeCategory ? CATEGORY_META[activeCategory] : null;
 
+  const blogGraph = activeCategory
+    ? null
+    : {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Blog",
+            "@id": "https://ateliershreenu.com/blog/#blog",
+            url: "https://ateliershreenu.com/blog/",
+            name: "The Atelier Shreenu Blog",
+            description:
+              "Notes from Atelier Shreenu on designing second homes, farmhouses and high end interiors in Delhi NCR and the hills, with built work and press.",
+            inLanguage: "en-IN",
+            publisher: { "@id": "https://ateliershreenu.com/#organization" },
+            blogPost: allPosts.map((p) => ({
+              "@type": "BlogPosting",
+              "@id": `https://ateliershreenu.com/blog/${p.slug}/#article`,
+              headline: p.title,
+              url: `https://ateliershreenu.com/blog/${p.slug}/`,
+              datePublished: p.publishedAt ?? p.createdAt,
+              dateModified: p.updatedAt ?? p.publishedAt ?? p.createdAt,
+            })),
+          },
+        ],
+      };
+
   return (
     <main className="pt-[88px] pb-16">
+      {blogGraph && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(blogGraph) }}
+        />
+      )}
       <div className="container-editorial">
         {/* Brand intro */}
         <section className="border-b border-charcoal/10 pb-10 mb-12">
@@ -111,9 +156,9 @@ export default async function BlogPage({
           <p className="font-sans text-[15px] leading-relaxed text-charcoal/70 max-w-2xl">
             An Architecture and Interior Design practice based in Delhi NCR, working across
             residential, hospitality and commercial spaces across India with roots that reach
-            back to 2012. Today, that Design Firm continues as Atelier Shreenu — a studio led
-            by Ranjeet and Shreenu Mukherjee, committed to spaces that feel considered rather
-            than composed, inhabited rather than staged.
+            back to 2012. Today, that practice continues as Atelier Shreenu, a studio led by
+            Ranjeet and Shreenu Mukherjee, designing homes to be lived in, not staged. Design
+            for those who live with intention.
           </p>
         </section>
 
@@ -123,7 +168,7 @@ export default async function BlogPage({
           </p>
           <h1 className="font-serif text-[clamp(42px,5vw,72px)] leading-[1.1] text-charcoal max-w-3xl">
             {activeCategory
-              ? `${categoryLabel} — ideas from the studio.`
+              ? `${categoryLabel}, ideas from the studio.`
               : "The Atelier Shreenu Blog"}
           </h1>
           {categoryMeta && (
@@ -138,7 +183,7 @@ export default async function BlogPage({
             No posts in {categoryLabel.toLowerCase()} yet.
           </p>
         ) : (
-          <PostGrid posts={posts} />
+          <PostGrid posts={posts} page={page} />
         )}
       </div>
     </main>

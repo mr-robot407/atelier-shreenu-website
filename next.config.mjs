@@ -39,9 +39,13 @@ const nextConfig = {
     NEXT_PUBLIC_COGNITO_USER_POOL_ID: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID ?? "",
     NEXT_PUBLIC_COGNITO_CLIENT_ID: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID ?? "",
     FUNNEL_FUNCTION_NAME: process.env.FUNNEL_FUNCTION_NAME ?? "as-email-funnel",
+    BOOKINGS_TABLE_NAME: process.env.BOOKINGS_TABLE_NAME ?? "atelier-shreenu-bookings",
+    RECONCILE_SECRET: process.env.RECONCILE_SECRET ?? "",
   },
 
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 31536000,
     remotePatterns: [
       {
         protocol: "https",
@@ -59,9 +63,14 @@ const nextConfig = {
         protocol: "https",
         hostname: "d1pk1m1ehx3wk5.cloudfront.net",
       },
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com",
+      },
     ],
   },
-  
+
+  poweredByHeader: false,
   reactStrictMode: true,
   trailingSlash: true,
 
@@ -99,7 +108,32 @@ const nextConfig = {
         permanent: true,
       },
     ];
-    return [...slugRedirects, ...deadSlugRedirects];
+    const wwwRedirect = [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.ateliershreenu.com" }],
+        destination: "https://ateliershreenu.com/:path*",
+        permanent: true,
+      },
+    ];
+    const feedRedirects = [
+      {
+        source: "/feed",
+        destination: "/feed.xml",
+        permanent: true,
+      },
+      {
+        source: "/feed/",
+        destination: "/feed.xml",
+        permanent: true,
+      },
+    ];
+    return [
+      ...wwwRedirect,
+      ...feedRedirects,
+      ...slugRedirects,
+      ...deadSlugRedirects,
+    ];
   },
 };
 

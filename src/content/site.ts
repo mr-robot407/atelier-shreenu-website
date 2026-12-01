@@ -22,7 +22,7 @@ export const site = {
 
   social: {
     instagram: "https://www.instagram.com/ateliershreenu?igsh=eDBsY25iZ3VtaW1r",
-    facebook: "https://www.facebook.com/profile.php?id=61593321457827",
+    facebook: "https://www.facebook.com/The.Vrindavan.Project/",
     linkedin: "https://www.linkedin.com/company/atelier-shreenu/",
     youtube: "https://www.youtube.com/@AtelierShreenu",
   },

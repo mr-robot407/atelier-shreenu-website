@@ -39,6 +39,11 @@ export function Footer() {
                     Blog
                   </a>
                 </li>
+                <li>
+                  <Link href="/book/" className={linkClass}>
+                    Book a Discovery Call
+                  </Link>
+                </li>
               </ul>
             </div>
 

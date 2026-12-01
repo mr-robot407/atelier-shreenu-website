@@ -1,3 +1,4 @@
+# AI and search crawlers are welcome on the public site.
 User-agent: *
 Allow: /
 

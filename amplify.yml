@@ -13,6 +13,8 @@ frontend:
         - echo "export const contactTableName = \"${CONTACT_TABLE_NAME:-atelier-shreenu-contact-submissions}\";" >> src/lib/aws-runtime-config.ts
         - echo "export const bookingActionSecret = \"${BOOKING_ACTION_SECRET}\";" >> src/lib/aws-runtime-config.ts
         - echo "export const siteUrl = \"${SITE_URL:-https://ateliershreenu.com}\";" >> src/lib/aws-runtime-config.ts
+        - echo "export const bookingsTableName = \"${BOOKINGS_TABLE_NAME:-atelier-shreenu-bookings}\";" >> src/lib/aws-runtime-config.ts
+        - echo "export const reconcileSecret = \"${RECONCILE_SECRET}\";" >> src/lib/aws-runtime-config.ts
         - npm ci --loglevel=error
     build:
       commands:

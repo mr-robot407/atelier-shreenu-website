@@ -119,6 +119,8 @@ function ThanksPageInner() {
       variant?: string;
       site_address?: string;
       map_link?: string;
+      razorpay_order_id?: string;
+      razorpay_payment_id?: string;
     } | null = null;
     try {
       const raw = sessionStorage.getItem("as_pending_booking");
@@ -137,7 +139,12 @@ function ThanksPageInner() {
     fetch("/api/booking/confirm-paid", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(pending),
+      body: JSON.stringify({
+        ...pending,
+        // payment_id is set on the thanks URL by the Razorpay success handler
+        // in /book; forward it so the bookings row carries both ids.
+        razorpay_payment_id: paymentId,
+      }),
     })
       .then((res) => {
         if (res.ok) {

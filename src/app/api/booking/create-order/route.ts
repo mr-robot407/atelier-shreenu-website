@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
+import { createPendingBooking } from "@/lib/bookings-db";
+import type {
+  BookingKind,
+  BookingVariant,
+} from "@/lib/bookings-db";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +136,32 @@ export async function POST(req: NextRequest) {
         ...(mapLink ? { map_link: mapLink } : {}),
       },
     });
+
+    // Persist the pending booking BEFORE replying. If this write fails we
+    // reject the order — a booking we can't track is worse than a failed
+    // checkout. The row is the only thing standing between a dropped webhook
+    // and a silent "no studio notification" incident.
+    try {
+      await createPendingBooking({
+        razorpayOrderId: order.id,
+        email,
+        firstName: firstName || "Guest",
+        slotIso,
+        bookingKind: kind as BookingKind,
+        variant: variant as BookingVariant,
+        ...(siteAddress ? { siteAddress } : {}),
+        ...(mapLink ? { mapLink } : {}),
+        amountPaise,
+        isTest,
+      });
+    } catch (err: unknown) {
+      const msg = (err as Error)?.message ?? "booking persist failed";
+      console.error("create-order: booking persist failed", err);
+      return NextResponse.json(
+        { error: `could not record booking: ${msg}` },
+        { status: 500 },
+      );
+    }
 
     return NextResponse.json({
       order_id: order.id,

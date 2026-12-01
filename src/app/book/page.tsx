@@ -349,6 +349,7 @@ function BookPageInner() {
             slot_iso: selectedSlot,
             booking_kind: path.kind,
             variant: path.variant,
+            razorpay_order_id: order.order_id,
             ...(path.kind === "site_walkthrough" ? { site_address: siteAddress } : {}),
             ...(path.kind === "site_walkthrough" && mapLink ? { map_link: mapLink } : {}),
           }),

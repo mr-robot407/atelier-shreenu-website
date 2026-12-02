@@ -87,6 +87,10 @@ async function sendStudioNotification(opts: {
   clientName: string;
   clientEmail: string;
   slotIso: string;
+  phone?: string;
+  projectType?: string;
+  projectLocation?: string;
+  pinCode?: string;
 }): Promise<void> {
   const slotLabel = formatIstSlot(opts.slotIso);
   const subject = `Discovery Call booked: ${opts.clientName} · ${slotLabel} IST`;
@@ -108,9 +112,16 @@ async function sendStudioNotification(opts: {
   const text = [
     `A Discovery Call has been booked through ateliershreenu.com/book.`,
     ``,
-    `Client: ${opts.clientName}`,
-    `Email:  ${opts.clientEmail}`,
-    `Slot:   ${slotLabel} IST (${DISCOVERY_DURATION_MIN} minutes)`,
+    `Client:    ${opts.clientName}`,
+    `Email:     ${opts.clientEmail}`,
+    ...(opts.phone ? [`Phone:     ${opts.phone}`] : []),
+    ...(opts.projectType ? [`Project:   ${opts.projectType}`] : []),
+    ...(opts.projectLocation
+      ? [`Location:  ${opts.projectLocation}${opts.pinCode ? ` (${opts.pinCode})` : ""}`]
+      : opts.pinCode
+        ? [`Pin code:  ${opts.pinCode}`]
+        : []),
+    `Slot:      ${slotLabel} IST (${DISCOVERY_DURATION_MIN} minutes)`,
     ``,
     `The .ics attachment adds the call to your calendar.`,
     ``,
@@ -156,7 +167,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let data: { email?: string; first_name?: string; slot_iso?: string; hold_token?: string };
+  let data: {
+    email?: string;
+    first_name?: string;
+    slot_iso?: string;
+    hold_token?: string;
+    phone?: string;
+    project_type?: string;
+    project_location?: string;
+    pin_code?: string;
+  };
   try {
     data = await req.json();
   } catch {
@@ -167,6 +187,10 @@ export async function POST(req: NextRequest) {
   const firstName = (data.first_name ?? "").trim();
   const slotIso = (data.slot_iso ?? "").trim();
   const holdToken = (data.hold_token ?? "").trim();
+  const phone = (data.phone ?? "").trim();
+  const projectType = (data.project_type ?? "").trim();
+  const projectLocation = (data.project_location ?? "").trim();
+  const pinCode = (data.pin_code ?? "").trim();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
@@ -182,6 +206,12 @@ export async function POST(req: NextRequest) {
       first_name: firstName || "Guest",
       slot_iso: slotIso,
       hold_token: holdToken,
+      // Forward the brief fields so the Lambda (and any downstream Dynamo
+      // write it performs) carries the same context the studio inbox gets.
+      ...(phone ? { phone } : {}),
+      ...(projectType ? { project_type: projectType } : {}),
+      ...(projectLocation ? { project_location: projectLocation } : {}),
+      ...(pinCode ? { pin_code: pinCode } : {}),
     });
     if (statusCode !== 200) {
       const text = typeof body === "string" ? body : JSON.stringify(body);
@@ -199,6 +229,10 @@ export async function POST(req: NextRequest) {
       clientName: firstName || "Guest",
       clientEmail: email,
       slotIso,
+      ...(phone ? { phone } : {}),
+      ...(projectType ? { projectType } : {}),
+      ...(projectLocation ? { projectLocation } : {}),
+      ...(pinCode ? { pinCode } : {}),
     });
   } catch (err) {
     console.error("booking/confirm-discovery studio notify failed:", err);

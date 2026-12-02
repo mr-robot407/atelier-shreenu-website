@@ -61,6 +61,7 @@ const FIELD_LABELS: Record<string, string> = {
   email: "Email",
   phone: "Phone",
   location: "Project Location",
+  pincode: "Pin Code",
   project_type: "Project Type",
   service_type: "Service Type",
   consultation_type: "Consultation Type",

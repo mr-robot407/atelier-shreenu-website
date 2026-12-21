@@ -6,6 +6,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   design: "Design",
   lifestyle: "Lifestyle",
   insights: "Insights",
+  farmhouses: "Farmhouses",
 };
 
 export default function PostCard({ post }: { post: Post }) {

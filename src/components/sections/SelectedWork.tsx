@@ -45,7 +45,7 @@ export function SelectedWork() {
                     <div className="relative aspect-[4/5] overflow-hidden bg-stone/20">
                       <Image
                         src={p.architectureImage}
-                        alt={`${p.title} — Architecture`}
+                        alt={`${p.title}, Architecture`}
                         fill
                         draggable={false}
                         className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.02] select-none"
@@ -64,7 +64,7 @@ export function SelectedWork() {
                     <div className="relative aspect-[4/5] overflow-hidden bg-stone/20">
                       <Image
                         src={p.interiorImage}
-                        alt={`${p.title} — Interior`}
+                        alt={`${p.title}, Interior`}
                         fill
                         draggable={false}
                         className="object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-[1.02] select-none"

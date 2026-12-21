@@ -320,7 +320,7 @@ export function Contact() {
             <FadeIn>
               <SectionLabel className="mb-6 block text-terracotta">Start here</SectionLabel>
               <h2 className="font-serif text-[52px] leading-[1.05] md:text-[80px]">
-                Begin a
+                {"Begin a "}
                 <br />
                 <span className="italic text-sandstone">conversation.</span>
               </h2>

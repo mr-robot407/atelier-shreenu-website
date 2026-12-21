@@ -40,7 +40,7 @@ export default function ThankYouPage() {
               Step inside the studio&rsquo;s world.
             </h2>
             <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-bone/60">
-              Selected projects, material studies, and process notes &mdash;
+              Selected projects, material studies, and process notes,
               shared first on Instagram.
             </p>
 

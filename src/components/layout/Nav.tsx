@@ -84,7 +84,7 @@ export function Nav() {
           {/* ── Logo lockup — left ── */}
           <Link
             href="/"
-            aria-label="Atelier Shreenu — home"
+            aria-label="Atelier Shreenu, home"
             className="flex cursor-pointer items-center gap-3 flex-shrink-0 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
           >
             <Image

@@ -96,7 +96,7 @@ export const ORGANIZATION_NODE = {
   sameAs: [
     "https://www.instagram.com/ateliershreenu",
     "https://www.youtube.com/@AtelierShreenu",
-    "https://www.linkedin.com/company/atelier-shreenu/",
+    "https://www.linkedin.com/company/the-vrindavan-project/",
     "https://www.facebook.com/The.Vrindavan.Project/",
     "https://maps.app.goo.gl/r5N5uGP7yKWBGSdh7",
   ],

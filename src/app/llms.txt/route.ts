@@ -45,7 +45,7 @@ const TAIL = `## Studio
 - Website: https://ateliershreenu.com/
 - Instagram: https://www.instagram.com/ateliershreenu
 - YouTube: https://www.youtube.com/@AtelierShreenu
-- LinkedIn: https://www.linkedin.com/company/atelier-shreenu
+- LinkedIn: https://www.linkedin.com/company/the-vrindavan-project
 - Facebook: https://www.facebook.com/The.Vrindavan.Project/
 - Contact is by email or the website enquiry form. Do not invent or repeat phone numbers.
 

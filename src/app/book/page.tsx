@@ -93,7 +93,7 @@ const PATHS: {
     kind: "project_discussion",
     variant: "any",
     title: "Project Discussion · Online",
-    sub: "A considered thirty-minute review of your brief, on Google Meet.",
+    sub: "A thirty-minute review of your brief, on Google Meet.",
     duration: "30 minutes",
     price: "₹1,770 (incl. 18% GST)",
   },
@@ -723,7 +723,7 @@ function BookPageInner() {
                     saveBookingDraft({ phone: e.target.value });
                   }}
                   className={inputBase}
-                  placeholder="+91 98 1234 5678"
+                  placeholder="Mobile"
                   autoComplete="tel"
                 />
               </div>

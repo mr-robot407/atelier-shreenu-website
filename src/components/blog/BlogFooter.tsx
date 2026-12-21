@@ -5,9 +5,9 @@ import { LegalModal } from "@/components/ui/LegalModal";
 import { InstagramIcon, YouTubeIcon, LinkedInIcon, FacebookIcon } from "@/components/ui/SocialIcons";
 
 const SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/ateliershreenu?igsh=eDBsY25iZ3VtaW1r", Icon: InstagramIcon },
+  { label: "Instagram", href: "https://www.instagram.com/ateliershreenu/",                      Icon: InstagramIcon },
   { label: "YouTube",   href: "https://www.youtube.com/@AtelierShreenu",                         Icon: YouTubeIcon   },
-  { label: "LinkedIn",  href: "https://www.linkedin.com/company/atelier-shreenu/",               Icon: LinkedInIcon  },
+  { label: "LinkedIn",  href: "https://www.linkedin.com/company/the-vrindavan-project/",         Icon: LinkedInIcon  },
   { label: "Facebook",  href: "https://www.facebook.com/The.Vrindavan.Project/",                              Icon: FacebookIcon  },
 ];
 

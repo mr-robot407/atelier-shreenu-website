@@ -196,6 +196,7 @@ export default function EditPostPage({
               <option value="design">Design</option>
               <option value="lifestyle">Lifestyle</option>
               <option value="insights">Insights</option>
+              <option value="farmhouses">Farmhouses</option>
             </select>
           </div>
         </div>

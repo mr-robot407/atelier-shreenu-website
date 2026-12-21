@@ -8,7 +8,7 @@ export const site = {
 
   contact: {
     email: "info@ateliershreenu.com",
-    whatsapp: "919560206195",
+    whatsapp: "919560208195",
     address: {
       line1: "Palam Vihar",
       line2: "Gurugram",
@@ -21,9 +21,9 @@ export const site = {
   },
 
   social: {
-    instagram: "https://www.instagram.com/ateliershreenu?igsh=eDBsY25iZ3VtaW1r",
+    instagram: "https://www.instagram.com/ateliershreenu/",
     facebook: "https://www.facebook.com/The.Vrindavan.Project/",
-    linkedin: "https://www.linkedin.com/company/atelier-shreenu/",
+    linkedin: "https://www.linkedin.com/company/the-vrindavan-project/",
     youtube: "https://www.youtube.com/@AtelierShreenu",
   },
 

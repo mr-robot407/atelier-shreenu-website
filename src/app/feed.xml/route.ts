@@ -24,6 +24,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   design: "Design",
   lifestyle: "Lifestyle",
   insights: "Insights",
+  farmhouses: "Farmhouses",
 };
 
 function postTimestamp(post: Post): string {

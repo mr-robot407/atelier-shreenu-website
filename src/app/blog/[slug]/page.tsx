@@ -10,6 +10,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   design: "Design",
   lifestyle: "Lifestyle",
   insights: "Insights",
+  farmhouses: "Farmhouses",
 };
 
 const AUTHOR_ENTITIES = {

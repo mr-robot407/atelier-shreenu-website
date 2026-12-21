@@ -89,9 +89,7 @@ export function BlogNav() {
           {/* LHS — Logo + wordmark (same scale as main nav) */}
           <a
             href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Atelier Shreenu — main website"
+            aria-label="Atelier Shreenu, main website"
             className="flex items-center gap-3 flex-shrink-0 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-burgundy focus-visible:ring-offset-2"
           >
             <Image

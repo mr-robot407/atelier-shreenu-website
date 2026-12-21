@@ -14,7 +14,7 @@ export function Approach() {
           <SectionHeading>
             A process as
             <br />
-            <span className="italic">deliberate</span> as the work itself.
+            <span className="italic">careful</span> as the work itself.
           </SectionHeading>
         </FadeIn>
 

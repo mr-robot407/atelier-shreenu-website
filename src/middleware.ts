@@ -17,12 +17,22 @@ export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const host = (req.headers.get("host") ?? "").toLowerCase();
 
-  // Canonical URL in one 301: force the apex host and the trailing
+  // Canonical URL in one hop: force the apex host and the trailing
   // slash on page paths. File paths with an extension (sitemap.xml,
   // feed.xml, llms.txt, webmanifest and anything the matcher didn't
   // skip) keep their exact path. Query string is preserved. Combined
   // with skipTrailingSlashRedirect in next.config.mjs this collapses
-  // the old 2 or 3 hop chain into a single 301.
+  // the old 2–3 hop chain into a single redirect.
+  //
+  // Status code is chosen per case:
+  //   - 308 whenever the path changes (slash added, and/or host also
+  //     changes). 308 is a permanent redirect that preserves the
+  //     method and body, so POSTs to /api/contact, /api/booking/* and
+  //     /api/verify-payment keep working instead of being downgraded
+  //     to GET and bouncing off the handler as 405.
+  //   - 301 for a host-only change on a URL that already has the
+  //     right slash. Safe because GET-only redirects don't need method
+  //     preservation; keeps the classic SEO-friendly code for pages.
   const hasExtension = /\.[a-zA-Z0-9]+$/.test(pathname);
   const needsSlash = !hasExtension && !pathname.endsWith("/");
   const isWww = host === `www.${APEX_HOST}`;
@@ -30,9 +40,10 @@ export async function middleware(req: NextRequest) {
     const finalPath = needsSlash ? `${pathname}/` : pathname;
     const scheme = isWww ? "https" : req.nextUrl.protocol.replace(":", "");
     const targetHost = isWww ? APEX_HOST : host;
+    const statusCode = needsSlash ? 308 : 301;
     return NextResponse.redirect(
       `${scheme}://${targetHost}${finalPath}${search}`,
-      301,
+      statusCode,
     );
   }
 

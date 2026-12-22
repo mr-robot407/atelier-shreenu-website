@@ -43,7 +43,7 @@ export default function NewPostPage() {
     setSaving(true);
     setError("");
 
-    const res = await fetch("/api/shreenu-editor/posts", {
+    const res = await fetch("/api/shreenu-editor/posts/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

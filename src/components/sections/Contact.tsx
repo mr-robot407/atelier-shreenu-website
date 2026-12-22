@@ -262,13 +262,13 @@ export function Contact() {
         if (file) {
           formData.set("formType", formType);
           // Do NOT set Content-Type — the browser sets the multipart boundary.
-          res = await fetch("/api/contact", { method: "POST", body: formData });
+          res = await fetch("/api/contact/", { method: "POST", body: formData });
         } else {
           const body: Record<string, string> = { formType };
           formData.forEach((value, key) => {
             if (typeof value === "string") body[key] = value;
           });
-          res = await fetch("/api/contact", {
+          res = await fetch("/api/contact/", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),

@@ -10,7 +10,7 @@ export default function AdminPostsPage() {
   const [loading, setLoading] = useState(true);
 
   async function fetchPosts() {
-    const res = await fetch("/api/shreenu-editor/posts");
+    const res = await fetch("/api/shreenu-editor/posts/");
     if (res.ok) setPosts(await res.json());
     setLoading(false);
   }

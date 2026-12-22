@@ -41,7 +41,7 @@ export default function EditPostPage({
 
   useEffect(() => {
     async function load() {
-      const res = await fetch("/api/shreenu-editor/posts");
+      const res = await fetch("/api/shreenu-editor/posts/");
       if (!res.ok) return;
       const posts: Post[] = await res.json();
       const found = posts.find((p) => p.postId === params.id);
@@ -71,7 +71,7 @@ export default function EditPostPage({
     setSaving(true);
     setError("");
 
-    const res = await fetch(`/api/shreenu-editor/posts/${post.postId}`, {
+    const res = await fetch(`/api/shreenu-editor/posts/${post.postId}/`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

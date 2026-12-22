@@ -140,7 +140,7 @@ function ThanksPageInner() {
     if (sessionStorage.getItem("as_confirm_paid_inflight") === inflightKey) return;
     sessionStorage.setItem("as_confirm_paid_inflight", inflightKey);
 
-    fetch("/api/booking/confirm-paid", {
+    fetch("/api/booking/confirm-paid/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

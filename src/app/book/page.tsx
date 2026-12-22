@@ -234,7 +234,7 @@ function BookPageInner() {
     if (holdRef.current) holdRef.current.abort();
     const params = new URLSearchParams({ date, kind: path.kind });
     if (path.variant !== "any") params.set("variant", path.variant);
-    fetch(`/api/booking/slots?${params}`)
+    fetch(`/api/booking/slots/?${params}`)
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled) setSlots(Array.isArray(data.slots) ? data.slots : []);
@@ -281,7 +281,7 @@ function BookPageInner() {
     if (holdRef.current) holdRef.current.abort();
     const ctrl = new AbortController();
     holdRef.current = ctrl;
-    fetch("/api/booking/hold", {
+    fetch("/api/booking/hold/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -306,7 +306,7 @@ function BookPageInner() {
     setStatus("submitting");
     setErrMsg("");
     try {
-      const res = await fetch("/api/booking/confirm-discovery", {
+      const res = await fetch("/api/booking/confirm-discovery/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -358,7 +358,7 @@ function BookPageInner() {
       // 1. Ask the server for a Razorpay order — same validation as the old
       //    create-payment-link path, but returns an order_id for on-page
       //    checkout instead of a hosted redirect URL.
-      const res = await fetch("/api/booking/create-order", {
+      const res = await fetch("/api/booking/create-order/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -435,7 +435,7 @@ function BookPageInner() {
           // 5. Verify the signature server-side. If verification fails we do
           //    NOT send the client to thanks — surface the error instead.
           try {
-            const verifyRes = await fetch("/api/verify-payment", {
+            const verifyRes = await fetch("/api/verify-payment/", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({

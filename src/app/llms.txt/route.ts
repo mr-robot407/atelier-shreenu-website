@@ -4,7 +4,7 @@ import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 // Rebuilt hourly, and immediately whenever a post is saved in the editor
 // (see src/lib/revalidate-site.ts). Edit the static sections below by hand;
 // the Blog list comes from the blog database.
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const SITE_URL = "https://ateliershreenu.com";
 
@@ -84,7 +84,7 @@ export async function GET() {
   return new Response(body, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
     },
   });
 }

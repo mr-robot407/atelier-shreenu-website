@@ -27,7 +27,7 @@ export const ORGANIZATION_NODE = {
   url: "https://ateliershreenu.com/",
   logo: {
     "@type": "ImageObject",
-    url: "https://ateliershreenu.com/logo-512.png",
+    url: "https://ateliershreenu.com/Shreenu%20logo%20maroon.jpeg",
     width: 512,
     height: 512,
   },

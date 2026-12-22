@@ -3,6 +3,7 @@ import { listAllPosts, createPost } from "@/lib/dynamodb";
 import { requireAuth } from "@/lib/auth";
 import { revalidateBlogSurfaces } from "@/lib/revalidate-site";
 import { crawlPost, shouldReject } from "@/lib/post-crawler";
+import { normalizeHttpLinks } from "@/lib/utils";
 
 export async function GET() {
   try {
@@ -17,7 +18,13 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     await requireAuth();
-    const body = await req.json();
+    const raw = await req.json();
+    const body = {
+      ...raw,
+      content: normalizeHttpLinks(raw.content),
+      excerpt: normalizeHttpLinks(raw.excerpt),
+      seoDescription: normalizeHttpLinks(raw.seoDescription),
+    };
 
     const crawl = crawlPost({
       title: body.title ?? "",

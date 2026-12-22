@@ -3,6 +3,7 @@ import { updatePost, deletePost, getPostById } from "@/lib/dynamodb";
 import { requireAuth } from "@/lib/auth";
 import { revalidateBlogSurfaces } from "@/lib/revalidate-site";
 import { crawlPost, shouldReject } from "@/lib/post-crawler";
+import { normalizeHttpLinks } from "@/lib/utils";
 
 export async function PUT(
   req: NextRequest,
@@ -12,6 +13,15 @@ export async function PUT(
     await requireAuth();
     const body = await req.json();
     const { createdAt, ...updates } = body;
+    if (typeof updates.content === "string") {
+      updates.content = normalizeHttpLinks(updates.content);
+    }
+    if (typeof updates.excerpt === "string") {
+      updates.excerpt = normalizeHttpLinks(updates.excerpt);
+    }
+    if (typeof updates.seoDescription === "string") {
+      updates.seoDescription = normalizeHttpLinks(updates.seoDescription);
+    }
 
     // Merge existing row + incoming updates so partial PUTs still crawl the
     // full post state, not just the fields that changed.

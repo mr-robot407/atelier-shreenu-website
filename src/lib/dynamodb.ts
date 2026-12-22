@@ -33,6 +33,7 @@ export type Post = {
   content: string;
   excerpt: string;
   coverImage?: string;
+  coverImageAlt?: string;
   status: "draft" | "published";
   publishedAt?: string;
   updatedAt?: string;
@@ -46,7 +47,12 @@ export type Post = {
 };
 
 /** Fields the editor may clear; an empty string removes them from the item. */
-const CLEARABLE_FIELDS = new Set(["seoTitle", "seoDescription", "canonicalUrl"]);
+const CLEARABLE_FIELDS = new Set([
+  "seoTitle",
+  "seoDescription",
+  "canonicalUrl",
+  "coverImageAlt",
+]);
 
 /** Posts that should be listed for search engines and AI crawlers. */
 export function isIndexable(post: Post): boolean {

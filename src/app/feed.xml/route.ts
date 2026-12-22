@@ -1,7 +1,7 @@
 import { listPublishedPosts, isIndexable, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const SITE_URL = "https://ateliershreenu.com";
 const FEED_ID = `${SITE_URL}/feed.xml`;
@@ -86,7 +86,7 @@ ${entries}
   return new Response(atom, {
     headers: {
       "Content-Type": "application/atom+xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
     },
   });
 }

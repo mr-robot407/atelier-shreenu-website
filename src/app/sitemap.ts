@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { listPublishedPosts, isIndexable, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const BASE_URL = "https://ateliershreenu.com";
 

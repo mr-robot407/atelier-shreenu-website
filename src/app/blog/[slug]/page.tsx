@@ -1,7 +1,7 @@
 import { getPostBySlug, listPublishedPosts } from "@/lib/dynamodb";
 import { notFound, permanentRedirect } from "next/navigation";
 import Image from "next/image";
-import { ensureImageAlts } from "@/lib/utils";
+import { ensureImageAlts, normalizeHttpLinks } from "@/lib/utils";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -39,7 +39,10 @@ export async function generateMetadata({
   if (!post) return {};
   const canonical =
     post.canonicalUrl?.trim() || `https://ateliershreenu.com/blog/${post.slug}/`;
-  const images = post.coverImage ? [post.coverImage] : [];
+  const coverAlt = post.coverImageAlt?.trim() || post.title;
+  const images = post.coverImage
+    ? [{ url: post.coverImage, alt: coverAlt }]
+    : [];
   // CMS overrides win when set; otherwise fall back to the branded ≤65-char
   // helper (241126 C1) for the title and to the excerpt for the description.
   const title = post.seoTitle?.trim() || buildPostTitle(post.title);
@@ -70,7 +73,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title,
       description,
-      images,
+      images: post.coverImage ? [post.coverImage] : [],
     },
   };
 }
@@ -168,7 +171,7 @@ export default async function PostPage({
         >
           <Image
             src={post.coverImage}
-            alt={post.title}
+            alt={post.coverImageAlt?.trim() || post.title}
             fill
             priority
             sizes="100vw"
@@ -203,7 +206,7 @@ export default async function PostPage({
 
         <article
           className="prose prose-stone prose-lg max-w-[680px] prose-headings:font-serif prose-headings:font-normal prose-a:text-burgundy prose-a:no-underline hover:prose-a:underline"
-          dangerouslySetInnerHTML={{ __html: ensureImageAlts(post.content, post.title) }}
+          dangerouslySetInnerHTML={{ __html: ensureImageAlts(normalizeHttpLinks(post.content), post.coverImageAlt || post.title) }}
         />
 
         <div className="mt-12 pt-6 border-t border-charcoal/10 flex items-center justify-between gap-4">

@@ -14,11 +14,20 @@ export const metadata: Metadata = {
     url: "https://ateliershreenu.com/book/",
     title: `${title} | Atelier Shreenu`,
     description,
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Atelier Shreenu, architecture and interior design studio, Gurugram.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: `${title} | Atelier Shreenu`,
     description,
+    images: ["/og-image.jpg"],
   },
 };
 

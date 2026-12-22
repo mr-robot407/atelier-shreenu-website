@@ -49,6 +49,13 @@ export const metadata: Metadata = {
     images: ["/og-image.jpg"],
   },
   robots: "index, follow, max-image-preview:large, max-snippet:-1",
+  icons: {
+    icon: [
+      { url: "/Shreenu%20logo%20maroon.jpeg", type: "image/jpeg" },
+    ],
+    shortcut: "/Shreenu%20logo%20maroon.jpeg",
+    apple: "/Shreenu%20logo%20maroon.jpeg",
+  },
   verification: {
     other: {
       "msvalidate.01": "F926DEBEE0CF557BE49CACD930DC68B6",

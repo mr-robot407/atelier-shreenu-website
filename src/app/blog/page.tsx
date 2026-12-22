@@ -51,11 +51,20 @@ export async function generateMetadata({
         url: blogUrl,
         title: meta.title,
         description: meta.description,
+        images: [
+          {
+            url: "/og-image.jpg",
+            width: 1200,
+            height: 630,
+            alt: "Atelier Shreenu, architecture and interior design studio, Gurugram.",
+          },
+        ],
       },
       twitter: {
         card: "summary_large_image",
         title: meta.title,
         description: meta.description,
+        images: ["/og-image.jpg"],
       },
     };
   }
@@ -81,11 +90,20 @@ export async function generateMetadata({
       url: blogUrl,
       title,
       description,
+      images: [
+        {
+          url: "/og-image.jpg",
+          width: 1200,
+          height: 630,
+          alt: "Atelier Shreenu, architecture and interior design studio, Gurugram.",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: ["/og-image.jpg"],
     },
   };
 }

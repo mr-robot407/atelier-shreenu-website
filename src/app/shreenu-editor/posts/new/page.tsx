@@ -21,6 +21,7 @@ export default function NewPostPage() {
   const [excerpt, setExcerpt] = useState("");
   const [content, setContent] = useState("");
   const [coverImage, setCoverImage] = useState("");
+  const [coverImageAlt, setCoverImageAlt] = useState("");
   const [category, setCategory] = useState("");
   const [author, setAuthor] = useState<"ranjeet" | "shreenu">("ranjeet");
   const [seo, setSeo] = useState<SeoValues>(emptySeo);
@@ -51,6 +52,7 @@ export default function NewPostPage() {
         excerpt,
         content,
         coverImage,
+        coverImageAlt: coverImageAlt.trim(),
         status: statusToSave,
         publishedAt:
           statusToSave === "published" ? new Date().toISOString() : undefined,
@@ -173,6 +175,18 @@ export default function NewPostPage() {
           </div>
           <div className="mt-[-8px]">
             <CoverImageUploader value={coverImage} onChange={setCoverImage} />
+          </div>
+
+          <div>
+            <label className="block text-xs text-stone-400 mb-1 uppercase tracking-wider">
+              Featured image alt <span className="normal-case text-stone-300">(describes the cover for search and screen readers; leave blank to fall back to the post title)</span>
+            </label>
+            <input
+              type="text"
+              value={coverImageAlt}
+              onChange={(e) => setCoverImageAlt(e.target.value)}
+              className="w-full border border-stone-200 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-stone-400"
+            />
           </div>
 
           <div>

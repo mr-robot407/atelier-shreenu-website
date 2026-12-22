@@ -72,6 +72,11 @@ const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   trailingSlash: true,
+  // Let middleware.ts emit the slash redirect itself so that the
+  // www-to-apex redirect can also add the trailing slash in a single
+  // 301 hop, instead of trailingSlash firing first and producing a
+  // second hop. Middleware handles slash normalization on every host.
+  skipTrailingSlashRedirect: true,
 
   async headers() {
     return [
@@ -107,14 +112,9 @@ const nextConfig = {
         permanent: true,
       },
     ];
-    const wwwRedirect = [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "www.ateliershreenu.com" }],
-        destination: "https://ateliershreenu.com/:path*",
-        permanent: true,
-      },
-    ];
+    // www-to-apex is handled in middleware.ts with a single 301 so that
+    // the redirect runs before Next's own trailingSlash hop. Do not add
+    // it here as well; two redirect layers would re-introduce 2 hops.
     const feedRedirects = [
       {
         source: "/feed",
@@ -128,7 +128,6 @@ const nextConfig = {
       },
     ];
     return [
-      ...wwwRedirect,
       ...feedRedirects,
       ...slugRedirects,
       ...deadSlugRedirects,

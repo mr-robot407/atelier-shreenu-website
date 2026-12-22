@@ -51,11 +51,14 @@ export const metadata: Metadata = {
   robots: "index, follow, max-image-preview:large, max-snippet:-1",
   icons: {
     icon: [
-      { url: "/Shreenu%20logo%20maroon.jpeg", type: "image/jpeg" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
     ],
-    shortcut: "/Shreenu%20logo%20maroon.jpeg",
-    apple: "/Shreenu%20logo%20maroon.jpeg",
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
+  manifest: "/site.webmanifest",
   verification: {
     other: {
       "msvalidate.01": "F926DEBEE0CF557BE49CACD930DC68B6",

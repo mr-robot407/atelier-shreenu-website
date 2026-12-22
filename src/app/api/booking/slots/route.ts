@@ -36,6 +36,23 @@ export async function GET(req: NextRequest) {
         { status: 502 },
       );
     }
+    // The funnel Lambda returns the string "agent disabled via kill
+    // switch — skipped" while /as-email-agent/AGENT_ENABLED is false
+    // (currently off because of the Google Calendar OAuth blocker).
+    // Surface that as a 503 with a specific reason so the booking page
+    // can tell the visitor bookings are paused, instead of silently
+    // falling back to an empty slot grid that reads as "no availability
+    // on this date".
+    if (typeof body === "string") {
+      const disabled = /disabled|kill switch|skipped/i.test(body);
+      return NextResponse.json(
+        {
+          error: disabled ? "bookings_paused" : "slots_unavailable",
+          reason: body,
+        },
+        { status: 503 },
+      );
+    }
     const parsed = body as { slots?: string[] };
     return NextResponse.json({ slots: parsed.slots ?? [] });
   } catch (err) {

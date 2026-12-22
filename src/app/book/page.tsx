@@ -191,6 +191,9 @@ function BookPageInner() {
   const minDate = useMemo(() => addDaysIso(today, 1), [today]);
   const [date, setDate] = useState<string>(minDate);
   const [slots, setSlots] = useState<string[]>([]);
+  const [slotsError, setSlotsError] = useState<"paused" | "unavailable" | null>(
+    null,
+  );
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
@@ -235,12 +238,22 @@ function BookPageInner() {
     const params = new URLSearchParams({ date, kind: path.kind });
     if (path.variant !== "any") params.set("variant", path.variant);
     fetch(`/api/booking/slots/?${params}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (!cancelled) setSlots(Array.isArray(data.slots) ? data.slots : []);
+      .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json() }))
+      .then(({ ok, data }) => {
+        if (cancelled) return;
+        if (!ok) {
+          setSlots([]);
+          setSlotsError(data?.error === "bookings_paused" ? "paused" : "unavailable");
+          return;
+        }
+        setSlots(Array.isArray(data.slots) ? data.slots : []);
+        setSlotsError(null);
       })
       .catch(() => {
-        if (!cancelled) setSlots([]);
+        if (!cancelled) {
+          setSlots([]);
+          setSlotsError("unavailable");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -635,7 +648,11 @@ function BookPageInner() {
             <p className={`${blockLabel} mb-3`}>Pick a time</p>
             {slots.length === 0 && !loading ? (
               <p className="text-[14px] text-warm-grey">
-                No slots available on this date. Please choose another.
+                {slotsError === "paused"
+                  ? "Online booking is paused while we finish a calendar setup. Please email info@ateliershreenu.com to arrange a time."
+                  : slotsError === "unavailable"
+                    ? "We could not load slots just now. Please try again in a moment, or email info@ateliershreenu.com."
+                    : "No slots available on this date. Please choose another."}
               </p>
             ) : (
               <div

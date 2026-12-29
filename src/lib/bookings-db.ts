@@ -67,6 +67,10 @@ export type BookingRow = {
   notifyAttempts?: number;
   notifyLastError?: string;
   confirmedVia?: "browser" | "webhook" | "reconcile";
+  // First-touch attribution from the visitor's first page view (localStorage,
+  // 30-day TTL). Nested so the Razorpay notes map doesn't overflow its
+  // 15-key / 256-char limit — those keep only the booking brief.
+  firstTouch?: Record<string, string>;
 };
 
 export type CreatePendingInput = Omit<

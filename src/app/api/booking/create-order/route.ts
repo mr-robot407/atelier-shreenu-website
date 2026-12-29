@@ -56,6 +56,7 @@ export async function POST(req: NextRequest) {
     project_type?: string;
     project_location?: string;
     pin_code?: string;
+    [key: string]: unknown;
   };
   try {
     data = await req.json();
@@ -76,6 +77,26 @@ export async function POST(req: NextRequest) {
   const projectType = (data.project_type ?? "").trim();
   const projectLocation = (data.project_location ?? "").trim();
   const pinCode = (data.pin_code ?? "").trim();
+
+  // Harvest first-touch attribution fields without putting them in Razorpay
+  // notes (that map is capped at 15 keys). They ride along into the Dynamo
+  // booking row, where the Lambda / reconciler / studio notify can read them.
+  const FIRST_TOUCH_KEYS = [
+    "first_touch_utm_source",
+    "first_touch_utm_medium",
+    "first_touch_utm_campaign",
+    "first_touch_utm_term",
+    "first_touch_utm_content",
+    "first_touch_gclid",
+    "first_touch_landing_page",
+    "first_touch_referrer",
+    "first_touch_captured_at",
+  ] as const;
+  const firstTouch: Record<string, string> = {};
+  for (const key of FIRST_TOUCH_KEYS) {
+    const v = data[key];
+    if (typeof v === "string" && v.trim()) firstTouch[key] = v.trim();
+  }
 
   if (!termsAcceptedAt || Number.isNaN(Date.parse(termsAcceptedAt))) {
     return NextResponse.json(
@@ -167,6 +188,7 @@ export async function POST(req: NextRequest) {
         ...(pinCode ? { pinCode } : {}),
         ...(siteAddress ? { siteAddress } : {}),
         ...(mapLink ? { mapLink } : {}),
+        ...(Object.keys(firstTouch).length ? { firstTouch } : {}),
         amountPaise,
         isTest,
       });

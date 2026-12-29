@@ -83,6 +83,40 @@ function formatIstSlot(iso: string): string {
   });
 }
 
+type FirstTouch = Record<string, string>;
+
+const FIRST_TOUCH_FIELD_LABELS: Record<string, string> = {
+  first_touch_utm_source: "Source",
+  first_touch_utm_medium: "Medium",
+  first_touch_utm_campaign: "Campaign",
+  first_touch_utm_term: "Term",
+  first_touch_utm_content: "Content",
+  first_touch_gclid: "Google Click ID",
+  first_touch_landing_page: "Landing Page",
+  first_touch_referrer: "Referrer",
+  first_touch_captured_at: "Captured",
+};
+
+function firstTouchLines(touch: FirstTouch): string[] {
+  const entries = Object.entries(touch).filter(([, v]) => v);
+  if (!entries.length) return [];
+  const lines: string[] = ["", "First-touch attribution:"];
+  for (const [k, v] of entries) {
+    const label = FIRST_TOUCH_FIELD_LABELS[k] ?? k;
+    lines.push(`  ${label}: ${v}`);
+  }
+  return lines;
+}
+
+function pickFirstTouchFromBody(data: Record<string, unknown>): FirstTouch {
+  const out: FirstTouch = {};
+  for (const key of Object.keys(FIRST_TOUCH_FIELD_LABELS)) {
+    const v = data[key];
+    if (typeof v === "string" && v.trim()) out[key] = v.trim();
+  }
+  return out;
+}
+
 async function sendStudioNotification(opts: {
   clientName: string;
   clientEmail: string;
@@ -91,6 +125,7 @@ async function sendStudioNotification(opts: {
   projectType?: string;
   projectLocation?: string;
   pinCode?: string;
+  firstTouch?: FirstTouch;
 }): Promise<void> {
   const slotLabel = formatIstSlot(opts.slotIso);
   const subject = `Discovery Call booked: ${opts.clientName} · ${slotLabel} IST`;
@@ -122,6 +157,7 @@ async function sendStudioNotification(opts: {
         ? [`Pin code:  ${opts.pinCode}`]
         : []),
     `Slot:      ${slotLabel} IST (${DISCOVERY_DURATION_MIN} minutes)`,
+    ...(opts.firstTouch ? firstTouchLines(opts.firstTouch) : []),
     ``,
     `The .ics attachment adds the call to your calendar.`,
     ``,
@@ -167,30 +203,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  let data: {
-    email?: string;
-    first_name?: string;
-    slot_iso?: string;
-    hold_token?: string;
-    phone?: string;
-    project_type?: string;
-    project_location?: string;
-    pin_code?: string;
-  };
+  let data: Record<string, unknown>;
   try {
-    data = await req.json();
+    data = (await req.json()) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
 
-  const email = (data.email ?? "").trim();
-  const firstName = (data.first_name ?? "").trim();
-  const slotIso = (data.slot_iso ?? "").trim();
-  const holdToken = (data.hold_token ?? "").trim();
-  const phone = (data.phone ?? "").trim();
-  const projectType = (data.project_type ?? "").trim();
-  const projectLocation = (data.project_location ?? "").trim();
-  const pinCode = (data.pin_code ?? "").trim();
+  const asString = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const email = asString(data.email);
+  const firstName = asString(data.first_name);
+  const slotIso = asString(data.slot_iso);
+  const holdToken = asString(data.hold_token);
+  const phone = asString(data.phone);
+  const projectType = asString(data.project_type);
+  const projectLocation = asString(data.project_location);
+  const pinCode = asString(data.pin_code);
+  const firstTouch = pickFirstTouchFromBody(data);
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
@@ -212,6 +241,9 @@ export async function POST(req: NextRequest) {
       ...(projectType ? { project_type: projectType } : {}),
       ...(projectLocation ? { project_location: projectLocation } : {}),
       ...(pinCode ? { pin_code: pinCode } : {}),
+      // First-touch attribution — persisted to the booking row in the
+      // Lambda so paid-ad enquiries can be identified later.
+      ...firstTouch,
     });
     if (statusCode !== 200) {
       const text = typeof body === "string" ? body : JSON.stringify(body);
@@ -233,6 +265,7 @@ export async function POST(req: NextRequest) {
       ...(projectType ? { projectType } : {}),
       ...(projectLocation ? { projectLocation } : {}),
       ...(pinCode ? { pinCode } : {}),
+      ...(Object.keys(firstTouch).length ? { firstTouch } : {}),
     });
   } catch (err) {
     console.error("booking/confirm-discovery studio notify failed:", err);

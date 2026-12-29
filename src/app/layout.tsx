@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { serif, sans } from "@/styles/fonts";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { FirstTouchCapture } from "@/components/FirstTouchCapture";
 import Script from "next/script";
 import "./globals.css";
 
@@ -93,6 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         </noscript>
         {/* End Google Tag Manager (noscript) */}
+        <FirstTouchCapture />
         {children}
         <WhatsAppButton />
         {/* Google Analytics */}

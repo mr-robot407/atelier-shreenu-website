@@ -13,6 +13,7 @@ import {
   saveBookingDraft,
   type BookingDraft,
 } from "@/lib/booking-form-store";
+import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
 
 type Tab = "project" | "vendor" | "careers";
 type SubmitStatus = "idle" | "submitting" | "success" | "error" | "rate_limited";
@@ -257,14 +258,18 @@ export function Contact() {
           : "";
 
       setStatus("submitting");
+      const firstTouchFields = firstTouchToFields(loadFirstTouch());
       try {
         let res: Response;
         if (file) {
           formData.set("formType", formType);
+          for (const [k, v] of Object.entries(firstTouchFields)) {
+            formData.set(k, v);
+          }
           // Do NOT set Content-Type — the browser sets the multipart boundary.
           res = await fetch("/api/contact/", { method: "POST", body: formData });
         } else {
-          const body: Record<string, string> = { formType };
+          const body: Record<string, string> = { formType, ...firstTouchFields };
           formData.forEach((value, key) => {
             if (typeof value === "string") body[key] = value;
           });
@@ -276,7 +281,11 @@ export function Contact() {
         }
         if (res.status === 429) { setStatus("rate_limited"); return; }
         if (!res.ok) throw new Error();
-        if (formType === "project") {
+        // While bookings are paused (Calendar OAuth re-auth outstanding),
+        // land project enquiries on /thank-you/ so they see confirmation
+        // that the studio has received the message, instead of being
+        // pushed to /book/ which only shows "online booking is paused".
+        if (formType === "project" && site.bookingsOpen) {
           router.push(bookingUrlFor(consultationType));
         } else {
           router.push("/thank-you");

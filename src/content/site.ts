@@ -5,6 +5,11 @@ export const site = {
   description:
     "Atelier Shreenu — refined architecture & interior design for those who live with intention. Bespoke homes across India. By The Vrindavan Project.",
   founders: "Ranjeet & Shreenu Mukherjee",
+  // Flip to true once the Google Calendar OAuth re-authorisation is done
+  // and /as-email-agent/AGENT_ENABLED is set to true in SSM. While false,
+  // project enquiries land on /thank-you/ with an email acknowledgement
+  // instead of being pushed into /book/ (which shows the paused state).
+  bookingsOpen: false,
 
   contact: {
     email: "info@ateliershreenu.com",

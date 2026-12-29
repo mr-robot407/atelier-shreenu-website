@@ -10,6 +10,7 @@ import {
   saveBookingDraft,
   PROJECT_TYPES,
 } from "@/lib/booking-form-store";
+import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
 
 type RazorpayResponse = {
   razorpay_payment_id: string;
@@ -331,6 +332,7 @@ function BookPageInner() {
           project_type: projectType,
           project_location: projectLocation,
           pin_code: sitePin,
+          ...firstTouchToFields(loadFirstTouch()),
         }),
       });
       if (!res.ok) {
@@ -389,6 +391,7 @@ function BookPageInner() {
           ...(testToken ? { test_token: testToken } : {}),
           ...(path.kind === "site_walkthrough" ? { site_address: siteAddress } : {}),
           ...(path.kind === "site_walkthrough" && mapLink ? { map_link: mapLink } : {}),
+          ...firstTouchToFields(loadFirstTouch()),
         }),
       });
       const order = await res.json().catch(() => ({}));

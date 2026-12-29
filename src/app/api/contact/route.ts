@@ -14,9 +14,10 @@ import {
   awsSecretAccessKey,
   contactTableName,
 } from "@/lib/aws-runtime-config";
-import { renderAckEmail } from "@/lib/email-templates";
+import { renderAckEmail, renderPausedProjectAck } from "@/lib/email-templates";
 import { classifySubmission, reasonLabels } from "@/lib/spam-filter";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
+import { site } from "@/content/site";
 
 const credentials =
   awsAccessKeyId
@@ -77,7 +78,28 @@ const FIELD_LABELS: Record<string, string> = {
   portfolio_url: "Portfolio Link",
   resume_filename: "Attached Resume",
   resume_size_kb: "Resume Size (KB)",
+  first_touch_utm_source: "Source",
+  first_touch_utm_medium: "Medium",
+  first_touch_utm_campaign: "Campaign",
+  first_touch_utm_term: "Term",
+  first_touch_utm_content: "Content",
+  first_touch_gclid: "Google Click ID",
+  first_touch_landing_page: "Landing Page",
+  first_touch_referrer: "Referrer",
+  first_touch_captured_at: "Attribution Captured",
 };
+
+const FIRST_TOUCH_KEYS = new Set([
+  "first_touch_utm_source",
+  "first_touch_utm_medium",
+  "first_touch_utm_campaign",
+  "first_touch_utm_term",
+  "first_touch_utm_content",
+  "first_touch_gclid",
+  "first_touch_landing_page",
+  "first_touch_referrer",
+  "first_touch_captured_at",
+]);
 
 function getClientIp(req: NextRequest): string {
   return (
@@ -132,18 +154,33 @@ function formatEmailBody(
   formType: string,
   fields: Record<string, string>
 ): string {
+  const details: string[] = [];
+  const attribution: string[] = [];
+  for (const [key, value] of Object.entries(fields)) {
+    if (!value || key === "form-name" || key === "bot-field") continue;
+    const label = FIELD_LABELS[key] ?? key;
+    const line = `${label}: ${value}`;
+    if (FIRST_TOUCH_KEYS.has(key)) {
+      attribution.push(line);
+    } else {
+      details.push(line);
+    }
+  }
+
   const lines: string[] = [
     `Form: ${FORM_LABELS[formType] ?? formType}`,
     `Submitted: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`,
     "",
     "── Details ─────────────────────────────",
     "",
+    ...details,
   ];
 
-  for (const [key, value] of Object.entries(fields)) {
-    if (!value || key === "form-name" || key === "bot-field") continue;
-    const label = FIELD_LABELS[key] ?? key;
-    lines.push(`${label}: ${value}`);
+  if (attribution.length) {
+    lines.push("");
+    lines.push("── First-touch attribution ────────────");
+    lines.push("");
+    lines.push(...attribution);
   }
 
   lines.push("");
@@ -154,7 +191,7 @@ function formatEmailBody(
 }
 
 const MAX_FIELD_LENGTH = 2000;
-const MAX_FIELDS = 20;
+const MAX_FIELDS = 32;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB — must match Contact.tsx
 const ALLOWED_UPLOAD_MIME = new Set(["application/pdf"]);
 
@@ -335,66 +372,88 @@ export async function POST(req: NextRequest) {
         baseBody,
       ].join("\n")
     : baseBody;
-  try {
-    if (attachment) {
-      const raw = buildRawEmail({
-        from: NOTIFY_EMAIL,
-        to: NOTIFY_EMAIL,
-        replyTo: validSubmitter,
-        subject: notifySubject,
-        text: notifyText,
-        attachment,
-      });
-      await sesClient.send(
-        new SendRawEmailCommand({
-          Source: NOTIFY_EMAIL,
-          Destinations: [NOTIFY_EMAIL],
-          RawMessage: { Data: Buffer.from(raw, "utf-8") },
-        })
-      );
-    } else {
-      await sesClient.send(
-        new SendEmailCommand({
-          Source: NOTIFY_EMAIL,
-          Destination: { ToAddresses: [NOTIFY_EMAIL] },
-          ...(validSubmitter ? { ReplyToAddresses: [validSubmitter] } : {}),
-          Message: {
-            Subject: { Data: notifySubject },
-            Body: { Text: { Data: notifyText } },
-          },
-        })
-      );
+
+  const notifyPromise: Promise<unknown> = attachment
+    ? sesClient
+        .send(
+          new SendRawEmailCommand({
+            Source: NOTIFY_EMAIL,
+            Destinations: [NOTIFY_EMAIL],
+            RawMessage: {
+              Data: Buffer.from(
+                buildRawEmail({
+                  from: NOTIFY_EMAIL,
+                  to: NOTIFY_EMAIL,
+                  replyTo: validSubmitter,
+                  subject: notifySubject,
+                  text: notifyText,
+                  attachment,
+                }),
+                "utf-8",
+              ),
+            },
+          }),
+        )
+        .catch((err) => console.error("SES notification email failed:", err))
+    : sesClient
+        .send(
+          new SendEmailCommand({
+            Source: NOTIFY_EMAIL,
+            Destination: { ToAddresses: [NOTIFY_EMAIL] },
+            ...(validSubmitter ? { ReplyToAddresses: [validSubmitter] } : {}),
+            Message: {
+              Subject: { Data: notifySubject },
+              Body: { Text: { Data: notifyText } },
+            },
+          }),
+        )
+        .catch((err) => console.error("SES notification email failed:", err));
+
+  // 2) Acknowledgement to the submitter.
+  //    - vendor and careers always get their own template.
+  //    - project gets an acknowledgement ONLY while bookings are paused —
+  //      Ranjeet's "we will reply personally within two working days to
+  //      arrange a Discovery Call" copy. When bookings reopen, the flow
+  //      returns to redirecting project enquiries to /book/, which sends
+  //      its own confirmation after the slot is held or paid.
+  //    - Flagged spam submissions never trigger an ack.
+  let ackPromise: Promise<unknown> = Promise.resolve();
+  if (validSubmitter && !spam.flagged) {
+    const firstName = firstNameFrom(fields);
+    const ack =
+      formType === "project"
+        ? site.bookingsOpen
+          ? null
+          : renderPausedProjectAck(firstName)
+        : renderAckEmail(formType, firstName, fields.consultation_type);
+    if (ack) {
+      ackPromise = sesClient
+        .send(
+          new SendEmailCommand({
+            Source: NOTIFY_EMAIL,
+            Destination: { ToAddresses: [validSubmitter] },
+            Message: {
+              Subject: { Data: ack.subject, Charset: "UTF-8" },
+              Body: {
+                Html: { Data: ack.html, Charset: "UTF-8" },
+                Text: { Data: ack.text, Charset: "UTF-8" },
+              },
+            },
+          }),
+        )
+        .catch((err) => console.error("SES acknowledgment email failed:", err));
     }
-  } catch (err) {
-    console.error("SES notification email failed:", err);
   }
 
-  // 2) Acknowledgment to submitter — sent for vendor/careers only. Project
-  //    enquiries no longer receive an ack email here: they are redirected to
-  //    /book to complete the flow, and the confirmation email is sent after
-  //    payment (or after Discovery Call slot confirmation).
-  //    Skip the ack when the submission was flagged as spam, so we don't
-  //    confirm receipt to obvious solicitors.
-  if (validSubmitter && formType !== "project" && !spam.flagged) {
-    const ack = renderAckEmail(formType, firstNameFrom(fields), fields.consultation_type);
-    try {
-      await sesClient.send(
-        new SendEmailCommand({
-          Source: NOTIFY_EMAIL,
-          Destination: { ToAddresses: [validSubmitter] },
-          Message: {
-            Subject: { Data: ack.subject, Charset: "UTF-8" },
-            Body: {
-              Html: { Data: ack.html, Charset: "UTF-8" },
-              Text: { Data: ack.text, Charset: "UTF-8" },
-            },
-          },
-        })
-      );
-    } catch (err) {
-      console.error("SES acknowledgment email failed:", err);
-    }
-  }
+  // Run the two SES sends in parallel rather than awaiting serially so the
+  // response returns in max(notify, ack) time instead of notify + ack. A
+  // 6 s overall cap protects the response from a single stuck SES call;
+  // SES failures are already logged inside the catch() above, so the cap
+  // just lets us answer the client even if SES is slow to acknowledge.
+  await Promise.race([
+    Promise.all([notifyPromise, ackPromise]),
+    new Promise((resolve) => setTimeout(resolve, 6000)),
+  ]);
 
   return NextResponse.json({ success: true });
 }

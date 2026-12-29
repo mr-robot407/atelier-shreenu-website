@@ -126,7 +126,7 @@ function bodyText(
   // careers
   return (
     `Greetings ${firstName},\n\n` +
-    `Thank you for writing. The application has been received and will be reviewed by the studio. Should there be a fit for a current or upcoming role, we will be in touch within three working days. The studio does not promise a reply to every application.\n\n` +
+    `Thank you for writing. The application has been received and will be reviewed by the studio. Should there be a fit for a current or upcoming role, the studio will be in touch.\n\n` +
     `While you wait, the studio's Instagram, ${IG_HANDLE}, carries selected projects and process notes: ${IG_URL}\n\n` +
     `${signOff}\n\n` +
     footer
@@ -259,7 +259,7 @@ ${signOffHtml()}`;
   // careers
   return `              <p style="margin:0 0 20px 0;">Greetings ${firstName},</p>
 
-              <p style="margin:0 0 20px 0;">Thank you for writing. The application has been received and will be reviewed by the studio. Should there be a fit for a current or upcoming role, we will be in touch within three working days. The studio does not promise a reply to every application.</p>
+              <p style="margin:0 0 20px 0;">Thank you for writing. The application has been received and will be reviewed by the studio. Should there be a fit for a current or upcoming role, the studio will be in touch.</p>
 
               <p style="margin:0 0 12px 0;">While you wait, the studio's Instagram carries selected projects and process notes.</p>
 
@@ -283,6 +283,41 @@ export function renderAckEmail(
     subject,
     html: shell(subject, bodyHtml(ft, firstName, consultationType)),
     text: bodyText(ft, firstName, consultationType),
+  };
+}
+
+// Project acknowledgement used while online booking is paused (Google
+// Calendar OAuth re-authorisation outstanding). Text is from Ranjeet's
+// 23 Dec feedback; keep it verbatim so clients see the studio voice and
+// a two-working-day promise rather than being bounced to a /book/ page
+// that cannot complete a booking yet.
+export function renderPausedProjectAck(firstName: string): {
+  subject: string;
+  html: string;
+  text: string;
+} {
+  const subject = SUBJECTS.project;
+  const bodyPlain =
+    `Greetings ${firstName},\n\n` +
+    `Thank you for writing to Atelier Shreenu. The studio has received your enquiry and will reply personally within two working days to arrange a Discovery Call.\n\n` +
+    `The studio's Instagram, ${IG_HANDLE}, carries selected projects and process notes: ${IG_URL}\n\n` +
+    `${SIGN_OFF_LINES.join("\n")}\n\n` +
+    footerText();
+
+  const bodyRich = `              <p style="margin:0 0 20px 0;">Greetings ${firstName},</p>
+
+              <p style="margin:0 0 20px 0;">Thank you for writing to Atelier Shreenu. The studio has received your enquiry and will reply personally within two working days to arrange a Discovery Call.</p>
+
+              <p style="margin:0 0 12px 0;">The studio's Instagram carries selected projects and process notes.</p>
+
+${primaryButton(IG_URL, `Follow on Instagram · ${IG_HANDLE}`)}
+
+${signOffHtml()}`;
+
+  return {
+    subject,
+    html: shell(subject, bodyRich),
+    text: bodyPlain,
   };
 }
 

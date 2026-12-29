@@ -16,9 +16,27 @@ import {
 import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
 
 type Tab = "project" | "vendor" | "careers";
-type SubmitStatus = "idle" | "submitting" | "success" | "error" | "rate_limited";
+type SubmitStatus =
+  | "idle"
+  | "submitting"
+  | "success"
+  | "error"
+  | "rate_limited"
+  | "invalid_phone"
+  | "invalid_message"
+  | "invalid_file_type"
+  | "file_too_large";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
+
+function isValidPhone(raw: string): boolean {
+  return PHONE_REGEX.test(raw.replace(/\s+/g, " ").trim());
+}
+
+function isMeaningfulMessage(raw: string): boolean {
+  return raw.replace(/\s+/g, "").length >= 3;
+}
 
 const inputClass =
   "mt-3 w-full border-b border-bone/25 bg-transparent py-3 text-[15px] placeholder:text-bone/40 outline-none focus:border-burgundy";
@@ -245,8 +263,36 @@ export function Contact() {
         if (value instanceof File && value.size > 0 && !file) file = value;
       });
 
-      if (file && (file as File).size > MAX_UPLOAD_BYTES) {
-        setStatus("error");
+      // Client-side guards for the four cases Ranjeet flagged on 23 Dec.
+      // Each sets a specific status so FormFeedback can print a precise
+      // reason ("PDF files only, up to 5 MB" / "Please enter a valid
+      // Indian mobile number" / ...), not the generic "Something went
+      // wrong" that every failure used to produce.
+      if (file) {
+        const f = file as File;
+        const nameOk = /\.pdf$/i.test(f.name);
+        const mimeOk = !f.type || f.type === "application/pdf";
+        if (!nameOk || !mimeOk) {
+          setStatus("invalid_file_type");
+          return;
+        }
+        if (f.size > MAX_UPLOAD_BYTES) {
+          setStatus("file_too_large");
+          return;
+        }
+      }
+      const phoneRaw = String(formData.get("phone") ?? "");
+      if (phoneRaw && !isValidPhone(phoneRaw)) {
+        setStatus("invalid_phone");
+        return;
+      }
+      // `message` is required on project + careers; `services` on vendor.
+      const messageRaw = String(
+        formData.get("message") ?? formData.get("services") ?? "",
+      );
+      const messageRequired = formType !== "careers";
+      if (messageRequired && !isMeaningfulMessage(messageRaw)) {
+        setStatus("invalid_message");
         return;
       }
 
@@ -458,6 +504,7 @@ export function Contact() {
                   autoComplete="tel"
                   inputMode="tel"
                   required
+                  pattern="^(\+?91[\s-]?)?[6-9]\d{9}$"
                   defaultValue={draft.phone}
                   onChange={(v) => saveBookingDraft({ phone: v })}
                 />
@@ -551,7 +598,7 @@ export function Contact() {
                 <FormField label="Company Name" name="company_name" placeholder="Your company name" required />
                 <FormField label="Contact Person" name="contact_person" placeholder="Your full name" autoComplete="name" required />
                 <FormField label="Email" name="email" type="email" placeholder="your@company.com" autoComplete="email" required />
-                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required />
+                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required pattern="^(\+?91[\s-]?)?[6-9]\d{9}$" />
 
                 <SelectField
                   label="Category"
@@ -600,7 +647,7 @@ export function Contact() {
 
                 <FormField label="Name" name="name" placeholder="Your full name" autoComplete="name" required />
                 <FormField label="Email" name="email" type="email" placeholder="your@email.com" autoComplete="email" required />
-                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required />
+                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required pattern="^(\+?91[\s-]?)?[6-9]\d{9}$" />
 
                 <SelectField
                   label="Career Type"
@@ -699,6 +746,35 @@ function FormFeedback({
           {email}
         </a>
         .
+      </p>
+    );
+  }
+  if (status === "invalid_phone") {
+    return (
+      <p role="alert" className="text-sm text-terracotta">
+        Please enter a valid Indian mobile number — 10 digits, with an
+        optional +91 prefix.
+      </p>
+    );
+  }
+  if (status === "invalid_message") {
+    return (
+      <p role="alert" className="text-sm text-terracotta">
+        Please write a short note about your project before sending.
+      </p>
+    );
+  }
+  if (status === "invalid_file_type") {
+    return (
+      <p role="alert" className="text-sm text-terracotta">
+        PDF files only, up to 5 MB.
+      </p>
+    );
+  }
+  if (status === "file_too_large") {
+    return (
+      <p role="alert" className="text-sm text-terracotta">
+        PDF files only, up to 5 MB.
       </p>
     );
   }

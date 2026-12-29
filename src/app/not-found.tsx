@@ -1,9 +1,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
+// Next's App Router auto-emits <meta name="robots" content="noindex"> for
+// not-found segments. The root layout emits "index, follow, ..." which
+// would otherwise bleed through. We override with exactly "noindex" so
+// both the auto tag and this one carry the identical directive and can't
+// be read as conflicting instructions.
 export const metadata: Metadata = {
   title: "Page not found",
-  robots: "noindex, follow",
+  robots: "noindex",
   alternates: { canonical: null },
 };
 

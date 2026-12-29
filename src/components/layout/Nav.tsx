@@ -99,8 +99,11 @@ export function Nav() {
               <span className="font-sans font-normal text-[20px] tracking-[0.04em] text-charcoal/85 leading-none">
                 Atelier Shreenu
               </span>
+              {/* Leading space keeps the flattened DOM text readable as
+                  "Atelier Shreenu by The Vrindavan Project" for search
+                  engines and screen readers that walk the text content. */}
               <span className="font-sans font-normal text-[16px] tracking-[0.05em] text-charcoal/45 leading-none">
-                by The Vrindavan Project
+                {" by The Vrindavan Project"}
               </span>
             </span>
           </Link>

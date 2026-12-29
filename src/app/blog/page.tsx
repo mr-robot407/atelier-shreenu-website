@@ -68,8 +68,13 @@ export async function generateMetadata({
       },
     };
   }
-  const title =
+  const baseTitle =
     "The Atelier Shreenu Blog: Notes on Second Homes and Interiors";
+  // Paginated pages carry their own title so duplicate-title audits don't
+  // flag them against page 1. Short suffix; keeps the full title under
+  // the 65-char target when the pageNum is single-digit.
+  const title =
+    pageNum > 1 ? `The Atelier Shreenu Blog, Page ${pageNum}` : baseTitle;
   const description =
     "Notes from Atelier Shreenu on designing second homes, farmhouses and high end interiors in Delhi NCR and the hills, with built work and press.";
   return {

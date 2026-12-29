@@ -104,8 +104,10 @@ export function BlogNav() {
               <span className="font-sans font-normal text-[20px] tracking-[0.04em] text-burgundy leading-none">
                 The Blog
               </span>
+              {/* Leading space so the flattened text reads
+                  "The Blog by Atelier Shreenu" to crawlers. */}
               <span className="font-sans font-normal text-[16px] tracking-[0.05em] text-burgundy/60 leading-none">
-                by Atelier Shreenu
+                {" by Atelier Shreenu"}
               </span>
             </span>
           </a>

@@ -241,6 +241,8 @@ function buildRawEmail(opts: {
   return [headers, "", textPart, filePart, `--${boundary}--`, ""].join("\r\n");
 }
 
+const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
+
 function validateFields(fields: Record<string, string>): boolean {
   if (Object.keys(fields).length > MAX_FIELDS) return false;
   for (const value of Object.values(fields)) {
@@ -248,6 +250,29 @@ function validateFields(fields: Record<string, string>): boolean {
     if (value.length > MAX_FIELD_LENGTH) return false;
   }
   return true;
+}
+
+// Message is required for project and vendor submissions; careers makes the
+// textarea optional. Trim + collapse whitespace so an entry of "    " is
+// rejected the same as "". Phone, when supplied, must look like an Indian
+// mobile with an optional +91 prefix. Both checks mirror the client-side
+// guards in Contact.tsx so a bot or a bypassed browser can't slip past.
+function validatePayload(
+  formType: string,
+  fields: Record<string, string>,
+): { ok: true } | { ok: false; error: string } {
+  const message = (fields.message ?? fields.services ?? "")
+    .replace(/\s+/g, "")
+    .trim();
+  const messageRequired = formType !== "careers";
+  if (messageRequired && message.length < 3) {
+    return { ok: false, error: "Please write a short message." };
+  }
+  const phone = (fields.phone ?? "").replace(/\s+/g, " ").trim();
+  if (phone && !PHONE_REGEX.test(phone)) {
+    return { ok: false, error: "Invalid phone number." };
+  }
+  return { ok: true };
 }
 
 export async function POST(req: NextRequest) {
@@ -317,9 +342,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid form type" }, { status: 400 });
   }
 
-  // Input validation
+  // Input validation — shape (field count, length cap) and semantics
+  // (phone format, non-empty message when the form requires one).
   if (!validateFields(fields)) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+  }
+  const payloadCheck = validatePayload(formType, fields);
+  if (!payloadCheck.ok) {
+    return NextResponse.json({ error: payloadCheck.error }, { status: 400 });
   }
 
   const submissionId = randomUUID();

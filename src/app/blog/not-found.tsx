@@ -1,9 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
+// Explicit "noindex" so any auto tag Next emits for the not-found
+// segment matches this one exactly (no "noindex" vs "noindex, follow"
+// conflict for crawlers, no root-layout "index, follow" bleed-through).
 export const metadata: Metadata = {
-  title: "Post not found — The Blog",
-  robots: { index: false, follow: false },
+  title: "Post not found, The Blog",
+  robots: "noindex",
 };
 
 export default function BlogNotFound() {

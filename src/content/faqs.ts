@@ -19,6 +19,10 @@ export const faqs: Faq[] = [
     more: "Garden Home, a 2,500 square foot off grid brick farmhouse in Sohna, is one of its recent farmhouses. Atelier Shreenu's press record lists the features published since 2013.",
     links: [
       {
+        text: "Garden Home",
+        href: "https://ateliershreenu.com/blog/garden-home-brick-farmhouse-sohna-gurugram/",
+      },
+      {
         text: "press record",
         href: "https://ateliershreenu.com/blog/in-print-and-online/",
       },

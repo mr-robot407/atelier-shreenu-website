@@ -1,6 +1,82 @@
 import blogRedirects from "./src/lib/blog-redirects.json" with { type: "json" };
 
 /** @type {import('next').NextConfig} */
+// Report-only CSP. Ships with "Content-Security-Policy-Report-Only" so
+// browsers surface violations to /api/csp-report but do NOT block loads.
+// Watch the SSR Lambda logs for a day; once we see a clean 24 h window
+// (no non-trivial [csp-report] entries) we rename this header to
+// Content-Security-Policy and it becomes enforcing.
+//
+// Allowlist covers everything the site intentionally loads today:
+//   - script: Google Tag Manager + GA + Google Ads + Meta Pixel +
+//             LinkedIn Insight + Razorpay Checkout + YouTube facade.
+//   - style:  'unsafe-inline' is unavoidable while the design system
+//             uses inline style attributes; Google Fonts CSS included.
+//   - img:    the two blog CloudFront buckets + ad pixels + a broad
+//             https wildcard so press images in old post bodies don't
+//             trip the report channel while we clean them up.
+//   - connect: analytics beacons, Razorpay API, LinkedIn Insight, our
+//              own origin (for /api/* fetches).
+//   - frame:  Razorpay checkout modal, YouTube embed, GTM preview.
+//   - worker-src 'self' blob: — some GTM / fbq paths use blob workers.
+//   - object-src 'none' and frame-ancestors 'self' are the hardening.
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  [
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    "https://*.googletagmanager.com",
+    "https://*.google-analytics.com",
+    "https://*.google.com",
+    "https://*.googleadservices.com",
+    "https://*.doubleclick.net",
+    "https://*.googlesyndication.com",
+    "https://connect.facebook.net",
+    "https://*.facebook.net",
+    "https://*.licdn.com",
+    "https://snap.licdn.com",
+    "https://*.linkedin.com",
+    "https://checkout.razorpay.com",
+    "https://*.razorpay.com",
+    "https://www.youtube.com",
+    "https://www.youtube-nocookie.com",
+    "https://*.ytimg.com",
+  ].join(" "),
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  [
+    "img-src 'self' data: blob: https:",
+  ].join(" "),
+  [
+    "connect-src 'self'",
+    "https://*.google-analytics.com",
+    "https://*.googletagmanager.com",
+    "https://*.analytics.google.com",
+    "https://*.google.com",
+    "https://*.doubleclick.net",
+    "https://*.facebook.com",
+    "https://px.ads.linkedin.com",
+    "https://*.linkedin.com",
+    "https://api.razorpay.com",
+    "https://*.razorpay.com",
+    "https://lumberjack.razorpay.com",
+  ].join(" "),
+  [
+    "frame-src 'self'",
+    "https://checkout.razorpay.com",
+    "https://api.razorpay.com",
+    "https://www.youtube.com",
+    "https://www.youtube-nocookie.com",
+    "https://td.doubleclick.net",
+    "https://*.facebook.com",
+    "https://www.googletagmanager.com",
+  ].join(" "),
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+  "report-uri /api/csp-report",
+].join("; ");
+
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -10,6 +86,7 @@ const securityHeaders = [
     key: "Strict-Transport-Security",
     value: "max-age=63072000; includeSubDomains; preload",
   },
+  { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
 ];
 
 const nextConfig = {

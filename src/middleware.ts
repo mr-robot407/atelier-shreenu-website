@@ -47,6 +47,22 @@ export async function middleware(req: NextRequest) {
     );
   }
 
+  // /blog/* pages read uncached data (DynamoDB scan via AWS SDK, plus
+  // searchParams in the list route), which pushes Next to emit
+  // "cache-control: private, no-cache, no-store" even though the route
+  // sets revalidate = 60. The on-demand revalidate wiring in the editor
+  // API is intact, so it's safe to let CloudFront cache for a minute
+  // with stale-while-revalidate: visitors get edge-served pages, and a
+  // post publish/edit invalidates in under a second via revalidatePath.
+  if (pathname === "/blog" || pathname === "/blog/" || pathname.startsWith("/blog/")) {
+    const res = NextResponse.next();
+    res.headers.set(
+      "Cache-Control",
+      "public, s-maxage=60, stale-while-revalidate=300",
+    );
+    return res;
+  }
+
   // Auth gate for the editor and its admin API only.
   if (
     pathname.startsWith("/shreenu-editor") ||

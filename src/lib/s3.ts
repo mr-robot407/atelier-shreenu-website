@@ -28,6 +28,11 @@ export async function getPresignedUploadUrl(
     Bucket: BUCKET,
     Key: key,
     ContentType: contentType,
+    // Blog image keys are random UUIDs — object content never changes
+    // for a given key, so we can tell browsers and CloudFront to cache
+    // aggressively. "immutable" keeps browsers from revalidating on
+    // reload, which is correct for content-addressed URLs.
+    CacheControl: "public, max-age=31536000, immutable",
   });
 
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });

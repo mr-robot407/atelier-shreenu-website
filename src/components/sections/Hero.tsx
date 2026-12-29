@@ -158,17 +158,17 @@ export function Hero() {
                     i === current ? "opacity-100" : "opacity-0"
                   }`}
                 >
-                  {/* Mobile hero. The desktop block below carries the
-                      Image priority so the first hero is preloaded once,
-                      not twice. On a phone the desktop block is
-                      display:none, so the browser downloads the mobile
-                      variant eagerly via loading="eager" without a
-                      <link rel=preload>. */}
+                  {/* Mobile hero. Lazy-loaded; the desktop block below
+                      carries the one Image priority so a visitor only
+                      sees ONE "<link rel=preload>" for the hero. The
+                      first mobile image is in the viewport, so the
+                      browser's lazy loader fires immediately on mount
+                      — no visible delay in practice. */}
                   <Image
                     src={src}
                     alt={`Interior view ${i + 1}`}
                     fill
-                    loading={i === 0 ? "eager" : "lazy"}
+                    loading="lazy"
                     className="object-cover"
                     sizes="(max-width: 768px) 100vw, 50vw"
                   />

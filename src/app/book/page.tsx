@@ -586,7 +586,8 @@ function BookPageInner() {
             </div>
           </div>
           <h1 className="mt-6 md:mt-10 font-serif text-[40px] md:text-[56px] leading-[1.05] text-charcoal">
-            Book a Discovery Call
+            {"Begin a "}
+            <span className="italic">conversation.</span>
           </h1>
           <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-charcoal/70">
             Every project at Atelier Shreenu begins here, by appointment.

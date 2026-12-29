@@ -44,6 +44,9 @@ export function Press() {
                         src={p.logo}
                         alt={p.name}
                         draggable={false}
+                        loading="lazy"
+                        decoding="async"
+                        fetchPriority="low"
                         className="h-12 w-12 object-contain grayscale opacity-70 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
                       />
                     </div>
@@ -52,6 +55,9 @@ export function Press() {
                       src={p.logo}
                       alt={p.name}
                       draggable={false}
+                      loading="lazy"
+                      decoding="async"
+                      fetchPriority="low"
                       className="max-h-10 max-w-full w-auto object-contain grayscale opacity-70 transition-all duration-300 group-hover:grayscale-0 group-hover:opacity-100"
                     />
                   )

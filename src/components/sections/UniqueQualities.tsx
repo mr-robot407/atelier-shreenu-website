@@ -40,6 +40,9 @@ export function UniqueQualities() {
                 src="/Shreenu logo maroon.jpeg"
                 alt="Atelier Shreenu monogram"
                 draggable={false}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
                 className="object-contain w-full h-full select-none"
               />
             </div>

@@ -1,5 +1,6 @@
 import { listPublishedPosts, isIndexable } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
+import { normalizeHttpLinks } from "@/lib/utils";
 
 // Rebuilt hourly, and immediately whenever a post is saved in the editor
 // (see src/lib/revalidate-site.ts). Edit the static sections below by hand;
@@ -68,7 +69,9 @@ export async function GET() {
 
   const journal = posts
     .map((post) => {
-      const summary = oneLine(post.seoDescription || post.excerpt || "");
+      const summary = normalizeHttpLinks(
+        oneLine(post.seoDescription || post.excerpt || ""),
+      );
       const link = `- [${oneLine(post.title)}](${SITE_URL}/blog/${post.slug}/)`;
       return summary ? `${link}: ${summary}` : link;
     })

@@ -28,8 +28,8 @@ export function PostGrid({
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-charcoal/10">
-        {shown.map((post) => (
-          <PostCard key={post.postId} post={post} />
+        {shown.map((post, i) => (
+          <PostCard key={post.postId} post={post} priority={i === 0} />
         ))}
         {shown.length % 2 !== 0 && <div className="bg-parchment" />}
       </div>

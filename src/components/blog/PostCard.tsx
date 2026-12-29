@@ -9,7 +9,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   farmhouses: "Farmhouses",
 };
 
-export default function PostCard({ post }: { post: Post }) {
+export default function PostCard({
+  post,
+  priority = false,
+}: {
+  post: Post;
+  priority?: boolean;
+}) {
   const date = post.publishedAt
     ? new Date(post.publishedAt).toLocaleDateString("en-IN", {
         day: "numeric",
@@ -32,8 +38,12 @@ export default function PostCard({ post }: { post: Post }) {
         {post.coverImage ? (
           <Image
             src={post.coverImage}
-            alt={post.title}
+            alt={post.coverImageAlt?.trim() || post.title}
             fill
+            // Caller marks the first card on /blog/ as priority so the
+            // first visible cover loads eagerly; the rest stay lazy.
+            priority={priority}
+            loading={priority ? "eager" : "lazy"}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             draggable={false}

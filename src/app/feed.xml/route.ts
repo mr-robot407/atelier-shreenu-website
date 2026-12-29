@@ -1,5 +1,6 @@
 import { listPublishedPosts, isIndexable, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
+import { normalizeHttpLinks } from "@/lib/utils";
 
 export const revalidate = 60;
 
@@ -47,10 +48,15 @@ export async function GET() {
       const authorName = AUTHOR_NAMES[post.author ?? "ranjeet"];
       const categorySlug = post.tags?.[0] ?? "";
       const categoryLabel = CATEGORY_LABELS[categorySlug] ?? categorySlug;
-      const summary = escapeXml(post.excerpt ?? "");
+      // Rewrite http:// variants of our own + coa.gov.in domains to https
+      // before XML-escaping, so the feed body carries the same canonical
+      // links as the live post pages (the render-time normalizer runs
+      // there). Old post content from before the 22 Dec fix still has
+      // http:// scattered inside; this is the safety net.
+      const summary = escapeXml(normalizeHttpLinks(post.excerpt ?? ""));
       // Atom <content type="html"> carries the full post body so readers that
       // want the whole piece don't have to re-fetch the page.
-      const contentHtml = escapeXml(post.content ?? "");
+      const contentHtml = escapeXml(normalizeHttpLinks(post.content ?? ""));
       return `  <entry>
     <title>${escapeXml(post.title)}</title>
     <link rel="alternate" type="text/html" href="${url}" />

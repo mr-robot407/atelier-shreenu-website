@@ -3,7 +3,7 @@ import { SESClient, SendRawEmailCommand } from "@aws-sdk/client-ses";
 import { randomUUID } from "crypto";
 import { invokeFunnel } from "@/lib/funnel-lambda";
 import { buildIcs } from "@/lib/ics";
-import { signAction } from "@/lib/booking-token";
+import { signAction, signThanks } from "@/lib/booking-token";
 import {
   awsRegion,
   awsAccessKeyId,
@@ -271,5 +271,14 @@ export async function POST(req: NextRequest) {
     console.error("booking/confirm-discovery studio notify failed:", err);
   }
 
-  return NextResponse.json({ ok: true });
+  // Short-lived token the client-side /book page forwards to /book/thanks/
+  // so the thanks page can prove the booking actually happened (rather than
+  // trusting whatever the URL says).
+  const thanksToken = signThanks({
+    kind: "discovery_call",
+    slot_iso: slotIso,
+    variant: "any",
+  });
+
+  return NextResponse.json({ ok: true, thanks_token: thanksToken });
 }

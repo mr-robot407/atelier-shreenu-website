@@ -65,6 +65,66 @@ export function signAction(payload: Omit<BookingActionPayload, "ts">): string {
   return `${encoded}.${b64urlEncode(sig)}`;
 }
 
+// Short-lived token minted by /api/booking/confirm-discovery and read by
+// /book/thanks/ so the page can verify a Discovery Call actually went
+// through server-side before showing the "confirmed" copy, rather than
+// trusting the URL. Domain-separated from BookingActionPayload so a
+// decline token can't be presented as a thanks token or vice versa.
+export type ThanksTokenPayload = {
+  purpose: "thanks";
+  kind: "discovery_call" | "project_discussion" | "site_walkthrough";
+  slot_iso: string;
+  variant: "any" | "ncr" | "outside_ncr";
+  ts: number;
+};
+
+const THANKS_DOMAIN = "thanks:";
+const THANKS_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 h
+
+export function signThanks(
+  payload: Omit<ThanksTokenPayload, "ts" | "purpose">,
+): string {
+  const body: ThanksTokenPayload = { ...payload, purpose: "thanks", ts: Date.now() };
+  const encoded = b64urlEncode(JSON.stringify(body));
+  const sig = createHmac("sha256", getSecret())
+    .update(THANKS_DOMAIN + encoded)
+    .digest();
+  return `${encoded}.${b64urlEncode(sig)}`;
+}
+
+export function verifyThanks(
+  token: string,
+  maxAgeMs: number = THANKS_MAX_AGE_MS,
+): ThanksTokenPayload | null {
+  if (!token || typeof token !== "string") return null;
+  const dot = token.indexOf(".");
+  if (dot <= 0 || dot === token.length - 1) return null;
+  const encodedPayload = token.slice(0, dot);
+  const providedSigB64 = token.slice(dot + 1);
+  let expectedSig: Buffer;
+  let providedSig: Buffer;
+  try {
+    expectedSig = createHmac("sha256", getSecret())
+      .update(THANKS_DOMAIN + encodedPayload)
+      .digest();
+    providedSig = b64urlDecode(providedSigB64);
+  } catch {
+    return null;
+  }
+  if (providedSig.length !== expectedSig.length) return null;
+  if (!timingSafeEqual(providedSig, expectedSig)) return null;
+  let payload: ThanksTokenPayload;
+  try {
+    payload = JSON.parse(b64urlDecode(encodedPayload).toString("utf-8"));
+  } catch {
+    return null;
+  }
+  if (payload.purpose !== "thanks") return null;
+  if (typeof payload.ts !== "number") return null;
+  if (Date.now() - payload.ts > maxAgeMs) return null;
+  return payload;
+}
+
 export function verifyAction(
   token: string,
   maxAgeMs: number = DEFAULT_MAX_AGE_MS,

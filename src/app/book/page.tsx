@@ -11,6 +11,7 @@ import {
   PROJECT_TYPES,
 } from "@/lib/booking-form-store";
 import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
+import { site } from "@/content/site";
 
 type RazorpayResponse = {
   razorpay_payment_id: string;
@@ -187,9 +188,32 @@ function BookPageInner() {
   // ?test=<token> → create-order overrides amount to ₹5 when the token matches
   // BOOKING_TEST_TOKEN server-side. For end-to-end verification of the paid flow.
   const testToken = searchParams.get("test") ?? "";
+  // The banner is painted only once the server confirms the token — the
+  // old client-side "if testToken present, show banner" leaked the env var
+  // name to any visitor who appended ?test=anything.
+  const [testBannerOn, setTestBannerOn] = useState(false);
+  useEffect(() => {
+    if (!testToken) return;
+    let cancelled = false;
+    fetch("/api/booking/validate-test-token/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: testToken }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.valid) setTestBannerOn(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [testToken]);
 
+  // Every appointment needs at least 3 days' notice (Ranjeet, 23 Dec).
+  // The date picker's min + default both start 3 days out.
   const today = useMemo(() => todayIsoInIst(), []);
-  const minDate = useMemo(() => addDaysIso(today, 1), [today]);
+  const minDate = useMemo(() => addDaysIso(today, 3), [today]);
   const [date, setDate] = useState<string>(minDate);
   const [slots, setSlots] = useState<string[]>([]);
   const [slotsError, setSlotsError] = useState<"paused" | "unavailable" | null>(
@@ -341,9 +365,14 @@ function BookPageInner() {
         setErrMsg(data.error || "Could not confirm the booking.");
         return;
       }
-      router.push(
-        `/book/thanks?kind=${path.kind}&slot=${encodeURIComponent(selectedSlot)}`,
-      );
+      // Use the signed token the server mints — /book/thanks/ verifies
+      // it before showing the confirmed state, instead of trusting slot
+      // from the URL.
+      const data = await res.json().catch(() => ({}));
+      const tokenParam = data.thanks_token
+        ? `?token=${encodeURIComponent(data.thanks_token)}`
+        : "";
+      router.push(`/book/thanks/${tokenParam}`);
     } catch {
       setStatus("error");
       setErrMsg("Network error. Please try again.");
@@ -465,19 +494,17 @@ function BookPageInner() {
               throw new Error(verifyJson.error ?? "Signature verification failed");
             }
 
-            // 6. Send them to the thanks page. Thanks-page load calls
-            //    /api/booking/confirm-paid which fires the client + studio
-            //    email. The Lambda's payment.captured webhook remains the
-            //    primary duplicate-suppressed source of truth.
+            // 6. Send them to the thanks page. /book/thanks verifies the
+            //    Dynamo booking row via /api/booking/thanks-context?order_id=…
+            //    before showing the "confirmed" copy, so kind/slot are
+            //    read from the server, not the URL. payment_id rides along
+            //    only to key the Meta/GA Purchase event and the confirm-
+            //    paid retry.
             const params = new URLSearchParams({
-              paid: "1",
-              kind: path.kind,
+              order_id: resp.razorpay_order_id,
               payment_id: resp.razorpay_payment_id,
             });
-            if (path.kind === "site_walkthrough") {
-              params.set("variant", path.variant);
-            }
-            router.push(`/book/thanks?${params.toString()}`);
+            router.push(`/book/thanks/?${params.toString()}`);
           } catch (err) {
             setStatus("error");
             setErrMsg(
@@ -524,9 +551,9 @@ function BookPageInner() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-warm-ivory font-sans text-charcoal">
-      {testToken && (
+      {testBannerOn && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-900 text-center text-xs py-2 px-4 font-medium">
-          TEST MODE. Paid tiers charge Rs 5 (requires matching BOOKING_TEST_TOKEN).
+          Test mode. Paid tiers charge ₹5.
         </div>
       )}
       <div className="max-w-3xl mx-auto px-6 py-16">
@@ -628,63 +655,91 @@ function BookPageInner() {
             })}
           </div>
 
-          <div className="mt-8 grid gap-6 md:grid-cols-[auto,1fr] md:items-end">
-            <div>
-              <label htmlFor="date" className={blockLabel}>
-                Pick a date
-              </label>
-              <input
-                id="date"
-                type="date"
-                min={minDate}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={`${inputBase} mt-2 w-full sm:w-auto`}
-              />
-            </div>
-            <p className="text-[13px] text-warm-grey">
-              {formatDateLabel(date)}, IST, Monday to Saturday
-            </p>
-          </div>
+          {site.bookingsOpen ? (
+            <>
+              <div className="mt-8 grid gap-6 md:grid-cols-[auto,1fr] md:items-end">
+                <div>
+                  <label htmlFor="date" className={blockLabel}>
+                    Pick a date
+                  </label>
+                  <input
+                    id="date"
+                    type="date"
+                    min={minDate}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className={`${inputBase} mt-2 w-full sm:w-auto`}
+                  />
+                </div>
+                <p className="text-[13px] text-warm-grey">
+                  {formatDateLabel(date)}, IST, Monday to Saturday
+                </p>
+              </div>
 
-          <div className="mt-6">
-            <p className={`${blockLabel} mb-3`}>Pick a time</p>
-            {slots.length === 0 && !loading ? (
-              <p className="text-[14px] text-warm-grey">
-                {slotsError === "paused"
-                  ? "Online booking is paused while we finish a calendar setup. Please email info@ateliershreenu.com to arrange a time."
-                  : slotsError === "unavailable"
-                    ? "We could not load slots just now. Please try again in a moment, or email info@ateliershreenu.com."
-                    : "No slots available on this date. Please choose another."}
-              </p>
-            ) : (
-              <div
-                aria-busy={loading}
-                className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 transition-opacity duration-150 ${
-                  loading ? "opacity-50 pointer-events-none" : "opacity-100"
-                }`}
-              >
-                {slots.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => selectSlot(slot)}
-                    disabled={loading}
-                    className={`border py-3 text-[14px] rounded-[8px] transition-colors ${
-                      selectedSlot === slot
-                        ? "border-charcoal bg-charcoal text-warm-ivory"
-                        : "border-stone bg-warm-ivory hover:border-charcoal"
+              <div className="mt-6">
+                <p className={`${blockLabel} mb-3`}>Pick a time</p>
+                {slots.length === 0 && !loading ? (
+                  <p className="text-[14px] text-warm-grey">
+                    {slotsError === "paused"
+                      ? "Online booking is paused while we finish a calendar setup. Please email info@ateliershreenu.com to arrange a time."
+                      : slotsError === "unavailable"
+                        ? "We could not load slots just now. Please try again in a moment, or email info@ateliershreenu.com."
+                        : "No slots available on this date. Please choose another."}
+                  </p>
+                ) : (
+                  <div
+                    aria-busy={loading}
+                    className={`grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 transition-opacity duration-150 ${
+                      loading ? "opacity-50 pointer-events-none" : "opacity-100"
                     }`}
                   >
-                    {formatSlot(slot)}
-                  </button>
-                ))}
+                    {slots.map((slot) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => selectSlot(slot)}
+                        disabled={loading}
+                        className={`border py-3 text-[14px] rounded-[8px] transition-colors ${
+                          selectedSlot === slot
+                            ? "border-charcoal bg-charcoal text-warm-ivory"
+                            : "border-stone bg-warm-ivory hover:border-charcoal"
+                        }`}
+                      >
+                        {formatSlot(slot)}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            // Online booking is paused (site.bookingsOpen === false). Hide
+            // the date, time, and details sections entirely so visitors
+            // can't fill a form that leads nowhere; show a single
+            // paused-state panel that directs them to email the studio.
+            <div className="mt-8 border border-stone/60 bg-parchment/40 p-6 md:p-8">
+              <p className={`${blockLabel} mb-3`}>Online booking is paused</p>
+              <p className="text-[15px] leading-relaxed text-charcoal/80">
+                The studio is finishing a calendar setup. To arrange a
+                Discovery Call for the dates above, please write to{" "}
+                <a
+                  href="mailto:info@ateliershreenu.com"
+                  className="underline decoration-charcoal/40 underline-offset-2 hover:decoration-charcoal"
+                >
+                  info@ateliershreenu.com
+                </a>
+                . The studio replies within two working days.
+              </p>
+            </div>
+          )}
         </section>
 
-        {/* ── Block 2 + 3 + 4: form, grouped visually ─────────────────────── */}
+        {/* ── Block 2 + 3 + 4: form, grouped visually ───────────────────────
+            Rendered only when online booking is open. While paused, the
+            details form is hidden so a visitor cannot type a brief into a
+            form that leads nowhere; the paused panel above directs them
+            to email the studio instead. */}
+        {site.bookingsOpen && (
         <form
           onSubmit={isPaid ? openTerms : confirmDiscovery}
           className="mt-14 space-y-12"
@@ -919,6 +974,7 @@ function BookPageInner() {
             </p>
           </div>
         </form>
+        )}
       </div>
 
       {termsOpen && isPaid && (

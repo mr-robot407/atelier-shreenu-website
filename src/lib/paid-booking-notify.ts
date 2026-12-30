@@ -105,6 +105,37 @@ function formatIstSlot(iso: string): string {
   });
 }
 
+// Pretty-print a touch snapshot (first_touch_* / last_touch_* keys
+// stored on the booking row) as indented lines under a heading. Returns
+// [] when the snapshot is empty so the caller can spread the result
+// into the email body without an orphan heading.
+const TOUCH_LABELS: Record<string, string> = {
+  utm_source: "Source",
+  utm_medium: "Medium",
+  utm_campaign: "Campaign",
+  utm_term: "Term",
+  utm_content: "Content",
+  gclid: "gclid",
+  gbraid: "gbraid",
+  wbraid: "wbraid",
+  landing_page: "Landing Page",
+  referrer: "Referrer",
+  captured_at: "Captured",
+};
+function touchLines(
+  touch: Record<string, string> | undefined,
+  heading: string,
+): string[] {
+  const entries = Object.entries(touch ?? {}).filter(([, v]) => v);
+  if (!entries.length) return [];
+  const lines: string[] = ["", heading];
+  for (const [k, v] of entries) {
+    const suffix = k.replace(/^(first|last)_touch_/, "");
+    lines.push(`  ${TOUCH_LABELS[suffix] ?? suffix}: ${v}`);
+  }
+  return lines;
+}
+
 function kindSummary(kind: PaidBookingKind, variant: PaidBookingVariant): string {
   if (kind === "project_discussion") return "Project Discussion";
   if (variant === "outside_ncr") return "Site Walkthrough beyond NCR";
@@ -123,6 +154,12 @@ export type PaidBookingNotifyInput = {
   projectType?: string;
   projectLocation?: string;
   pinCode?: string;
+  // Attribution snapshots from the visitor's browser (first-touch +
+  // last-touch). Printed in the studio notify so paid-ad bookings can
+  // be reconciled against ad spend later. Both rows are optional —
+  // visitors who arrived without a marketing signal have neither.
+  firstTouch?: Record<string, string>;
+  lastTouch?: Record<string, string>;
 };
 
 export type PaidBookingNotifyResult = {
@@ -146,6 +183,8 @@ export async function sendPaidBookingNotifications(
     projectType,
     projectLocation,
     pinCode,
+    firstTouch,
+    lastTouch,
   } = input;
   const durationMin = DURATION_BY_KIND[bookingKind][variant];
   const slotLabel = formatIstSlot(slotIso);
@@ -225,6 +264,8 @@ export async function sendPaidBookingNotifications(
     `Slot:      ${slotLabel} IST (${durationMin} minutes)`,
     ...(siteAddress ? [`Site:      ${siteAddress}`] : []),
     ...(mapLink ? [`Map:       ${mapLink}`] : []),
+    ...touchLines(firstTouch, "First-touch attribution:"),
+    ...touchLines(lastTouch, "Last-touch attribution:"),
     ``,
     `The .ics attachment adds the appointment to your calendar. Payment was`,
     `handled by Razorpay; the receipt is dispatched separately by Razorpay.`,

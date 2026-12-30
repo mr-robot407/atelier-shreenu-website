@@ -10,7 +10,7 @@ import {
   saveBookingDraft,
   PROJECT_TYPES,
 } from "@/lib/booking-form-store";
-import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
+import { attributionFields } from "@/lib/first-touch";
 import { isValidIndianMobile } from "@/lib/phone";
 import {
   addDaysIso,
@@ -354,7 +354,7 @@ function BookPageInner() {
           project_type: projectType,
           project_location: projectLocation,
           pin_code: sitePin,
-          ...firstTouchToFields(loadFirstTouch()),
+          ...attributionFields(),
         }),
       });
       if (!res.ok) {
@@ -425,7 +425,7 @@ function BookPageInner() {
           ...(testToken ? { test_token: testToken } : {}),
           ...(path.kind === "site_walkthrough" ? { site_address: siteAddress } : {}),
           ...(path.kind === "site_walkthrough" && mapLink ? { map_link: mapLink } : {}),
-          ...firstTouchToFields(loadFirstTouch()),
+          ...attributionFields(),
         }),
       });
       const order = await res.json().catch(() => ({}));

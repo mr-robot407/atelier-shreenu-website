@@ -85,38 +85,76 @@ function formatIstSlot(iso: string): string {
   });
 }
 
-type FirstTouch = Record<string, string>;
+type Touch = Record<string, string>;
 
-const FIRST_TOUCH_FIELD_LABELS: Record<string, string> = {
-  first_touch_utm_source: "Source",
-  first_touch_utm_medium: "Medium",
-  first_touch_utm_campaign: "Campaign",
-  first_touch_utm_term: "Term",
-  first_touch_utm_content: "Content",
-  first_touch_gclid: "Google Click ID",
-  first_touch_landing_page: "Landing Page",
-  first_touch_referrer: "Referrer",
-  first_touch_captured_at: "Captured",
+// Shared label stems used for both first-touch and last-touch rows.
+// gbraid / wbraid are Google Ads click IDs that replace gclid when a
+// visitor hasn't granted ATT consent (iOS 14+) or lands via a web-to-app
+// journey — capture all three.
+const TOUCH_FIELD_LABELS: Record<string, string> = {
+  utm_source: "Source",
+  utm_medium: "Medium",
+  utm_campaign: "Campaign",
+  utm_term: "Term",
+  utm_content: "Content",
+  gclid: "Google Click ID",
+  gbraid: "Google Ads gbraid",
+  wbraid: "Google Ads wbraid",
+  landing_page: "Landing Page",
+  referrer: "Referrer",
+  captured_at: "Captured",
 };
 
-function firstTouchLines(touch: FirstTouch): string[] {
+const TOUCH_SUFFIXES = Object.keys(TOUCH_FIELD_LABELS);
+
+function keysFor(prefix: "first_touch" | "last_touch"): string[] {
+  return TOUCH_SUFFIXES.map((s) => `${prefix}_${s}`);
+}
+
+function labelFor(key: string): string {
+  const [prefix, ...rest] = key.split("_");
+  const suffix = rest.join("_");
+  // Strip "first_touch_" / "last_touch_" so the lookup hits the shared
+  // label map; the heading above already carries the first / last framing.
+  const trimmed =
+    prefix === "first" || prefix === "last"
+      ? suffix.replace(/^touch_/, "")
+      : key;
+  return TOUCH_FIELD_LABELS[trimmed] ?? key;
+}
+
+function touchLines(touch: Touch, heading: string): string[] {
   const entries = Object.entries(touch).filter(([, v]) => v);
   if (!entries.length) return [];
-  const lines: string[] = ["", "First-touch attribution:"];
+  const lines: string[] = ["", heading];
   for (const [k, v] of entries) {
-    const label = FIRST_TOUCH_FIELD_LABELS[k] ?? k;
-    lines.push(`  ${label}: ${v}`);
+    lines.push(`  ${labelFor(k)}: ${v}`);
   }
   return lines;
 }
 
-function pickFirstTouchFromBody(data: Record<string, unknown>): FirstTouch {
-  const out: FirstTouch = {};
-  for (const key of Object.keys(FIRST_TOUCH_FIELD_LABELS)) {
-    const v = data[key];
-    if (typeof v === "string" && v.trim()) out[key] = v.trim();
-  }
-  return out;
+function attributionLines(first: Touch, last: Touch): string[] {
+  return [
+    ...touchLines(first, "First-touch attribution:"),
+    ...touchLines(last, "Last-touch attribution:"),
+  ];
+}
+
+function pickAttributionFromBody(
+  data: Record<string, unknown>,
+): { firstTouch: Touch; lastTouch: Touch } {
+  const pick = (keys: string[]): Touch => {
+    const out: Touch = {};
+    for (const key of keys) {
+      const v = data[key];
+      if (typeof v === "string" && v.trim()) out[key] = v.trim();
+    }
+    return out;
+  };
+  return {
+    firstTouch: pick(keysFor("first_touch")),
+    lastTouch: pick(keysFor("last_touch")),
+  };
 }
 
 async function sendStudioNotification(opts: {
@@ -127,7 +165,8 @@ async function sendStudioNotification(opts: {
   projectType?: string;
   projectLocation?: string;
   pinCode?: string;
-  firstTouch?: FirstTouch;
+  firstTouch?: Touch;
+  lastTouch?: Touch;
 }): Promise<void> {
   const slotLabel = formatIstSlot(opts.slotIso);
   const subject = `Discovery Call booked: ${opts.clientName} · ${slotLabel} IST`;
@@ -159,7 +198,7 @@ async function sendStudioNotification(opts: {
         ? [`Pin code:  ${opts.pinCode}`]
         : []),
     `Slot:      ${slotLabel} IST (${DISCOVERY_DURATION_MIN} minutes)`,
-    ...(opts.firstTouch ? firstTouchLines(opts.firstTouch) : []),
+    ...attributionLines(opts.firstTouch ?? {}, opts.lastTouch ?? {}),
     ``,
     `The .ics attachment adds the call to your calendar.`,
     ``,
@@ -228,7 +267,7 @@ export async function POST(req: NextRequest) {
   const projectType = asString(data.project_type);
   const projectLocation = asString(data.project_location);
   const pinCode = asString(data.pin_code);
-  const firstTouch = pickFirstTouchFromBody(data);
+  const { firstTouch, lastTouch } = pickAttributionFromBody(data);
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
@@ -254,9 +293,12 @@ export async function POST(req: NextRequest) {
       ...(projectType ? { project_type: projectType } : {}),
       ...(projectLocation ? { project_location: projectLocation } : {}),
       ...(pinCode ? { pin_code: pinCode } : {}),
-      // First-touch attribution — persisted to the booking row in the
-      // Lambda so paid-ad enquiries can be identified later.
+      // First- and last-touch attribution — persisted to the booking row
+      // in the Lambda so paid-ad enquiries can be identified later and
+      // the latest tagged visit (gbraid / wbraid / fresh gclid) is kept
+      // alongside the original.
       ...firstTouch,
+      ...lastTouch,
     });
     if (statusCode !== 200) {
       const text = typeof body === "string" ? body : JSON.stringify(body);
@@ -279,6 +321,7 @@ export async function POST(req: NextRequest) {
       ...(projectLocation ? { projectLocation } : {}),
       ...(pinCode ? { pinCode } : {}),
       ...(Object.keys(firstTouch).length ? { firstTouch } : {}),
+      ...(Object.keys(lastTouch).length ? { lastTouch } : {}),
     });
   } catch (err) {
     console.error("booking/confirm-discovery studio notify failed:", err);

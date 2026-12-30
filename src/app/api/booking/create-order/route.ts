@@ -84,25 +84,34 @@ export async function POST(req: NextRequest) {
   const projectLocation = (data.project_location ?? "").trim();
   const pinCode = (data.pin_code ?? "").trim();
 
-  // Harvest first-touch attribution fields without putting them in Razorpay
-  // notes (that map is capped at 15 keys). They ride along into the Dynamo
-  // booking row, where the Lambda / reconciler / studio notify can read them.
-  const FIRST_TOUCH_KEYS = [
-    "first_touch_utm_source",
-    "first_touch_utm_medium",
-    "first_touch_utm_campaign",
-    "first_touch_utm_term",
-    "first_touch_utm_content",
-    "first_touch_gclid",
-    "first_touch_landing_page",
-    "first_touch_referrer",
-    "first_touch_captured_at",
+  // Harvest first- and last-touch attribution fields without putting them
+  // in Razorpay notes (that map is capped at 15 keys). They ride along
+  // into the Dynamo booking row, where the Lambda / reconciler / studio
+  // notify can read them. gbraid and wbraid are Google Ads click IDs
+  // that appear in place of gclid for ATT / web-to-app traffic.
+  const TOUCH_SUFFIXES = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "gclid",
+    "gbraid",
+    "wbraid",
+    "landing_page",
+    "referrer",
+    "captured_at",
   ] as const;
-  const firstTouch: Record<string, string> = {};
-  for (const key of FIRST_TOUCH_KEYS) {
-    const v = data[key];
-    if (typeof v === "string" && v.trim()) firstTouch[key] = v.trim();
-  }
+  const pickTouch = (prefix: "first_touch" | "last_touch") => {
+    const out: Record<string, string> = {};
+    for (const s of TOUCH_SUFFIXES) {
+      const v = data[`${prefix}_${s}`];
+      if (typeof v === "string" && v.trim()) out[`${prefix}_${s}`] = v.trim();
+    }
+    return out;
+  };
+  const firstTouch = pickTouch("first_touch");
+  const lastTouch = pickTouch("last_touch");
 
   if (!termsAcceptedAt || Number.isNaN(Date.parse(termsAcceptedAt))) {
     return NextResponse.json(
@@ -202,6 +211,7 @@ export async function POST(req: NextRequest) {
         ...(siteAddress ? { siteAddress } : {}),
         ...(mapLink ? { mapLink } : {}),
         ...(Object.keys(firstTouch).length ? { firstTouch } : {}),
+        ...(Object.keys(lastTouch).length ? { lastTouch } : {}),
         amountPaise,
         isTest,
       });

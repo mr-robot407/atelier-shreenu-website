@@ -17,6 +17,7 @@ import {
   type PaidBookingNotifyInput,
 } from "@/lib/paid-booking-notify";
 import {
+  getBooking,
   markBookingConfirmed,
   recordNotifyFailure,
 } from "@/lib/bookings-db";
@@ -85,6 +86,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // The thanks-page stash doesn't carry attribution (it was captured in
+  // localStorage, not sessionStorage). Pull the first- and last-touch
+  // snapshots off the Dynamo booking row written at create-order time,
+  // so the studio notify body matches what reconcile prints.
+  const row = orderId ? await getBooking(orderId).catch(() => null) : null;
+
   const input: PaidBookingNotifyInput = {
     email,
     firstName,
@@ -97,6 +104,8 @@ export async function POST(req: NextRequest) {
     ...(projectType ? { projectType } : {}),
     ...(projectLocation ? { projectLocation } : {}),
     ...(pinCode ? { pinCode } : {}),
+    ...(row?.firstTouch ? { firstTouch: row.firstTouch } : {}),
+    ...(row?.lastTouch ? { lastTouch: row.lastTouch } : {}),
   };
 
   const result = await sendPaidBookingNotifications(input);

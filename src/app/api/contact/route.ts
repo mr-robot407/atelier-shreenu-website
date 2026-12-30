@@ -79,28 +79,36 @@ const FIELD_LABELS: Record<string, string> = {
   portfolio_url: "Portfolio Link",
   resume_filename: "Attached Resume",
   resume_size_kb: "Resume Size (KB)",
-  first_touch_utm_source: "Source",
-  first_touch_utm_medium: "Medium",
-  first_touch_utm_campaign: "Campaign",
-  first_touch_utm_term: "Term",
-  first_touch_utm_content: "Content",
-  first_touch_gclid: "Google Click ID",
-  first_touch_landing_page: "Landing Page",
-  first_touch_referrer: "Referrer",
-  first_touch_captured_at: "Attribution Captured",
+  first_touch_utm_source: "First Source",
+  first_touch_utm_medium: "First Medium",
+  first_touch_utm_campaign: "First Campaign",
+  first_touch_utm_term: "First Term",
+  first_touch_utm_content: "First Content",
+  first_touch_gclid: "First gclid",
+  first_touch_gbraid: "First gbraid",
+  first_touch_wbraid: "First wbraid",
+  first_touch_landing_page: "First Landing Page",
+  first_touch_referrer: "First Referrer",
+  first_touch_captured_at: "First Captured",
+  last_touch_utm_source: "Last Source",
+  last_touch_utm_medium: "Last Medium",
+  last_touch_utm_campaign: "Last Campaign",
+  last_touch_utm_term: "Last Term",
+  last_touch_utm_content: "Last Content",
+  last_touch_gclid: "Last gclid",
+  last_touch_gbraid: "Last gbraid",
+  last_touch_wbraid: "Last wbraid",
+  last_touch_landing_page: "Last Landing Page",
+  last_touch_referrer: "Last Referrer",
+  last_touch_captured_at: "Last Captured",
 };
 
-const FIRST_TOUCH_KEYS = new Set([
-  "first_touch_utm_source",
-  "first_touch_utm_medium",
-  "first_touch_utm_campaign",
-  "first_touch_utm_term",
-  "first_touch_utm_content",
-  "first_touch_gclid",
-  "first_touch_landing_page",
-  "first_touch_referrer",
-  "first_touch_captured_at",
-]);
+// Any field whose key starts first_touch_ or last_touch_ groups into the
+// "Attribution" section of the studio notification body.
+const ATTRIBUTION_KEY_PREFIXES = ["first_touch_", "last_touch_"] as const;
+function isAttributionKey(key: string): boolean {
+  return ATTRIBUTION_KEY_PREFIXES.some((p) => key.startsWith(p));
+}
 
 function getClientIp(req: NextRequest): string {
   return (
@@ -161,7 +169,7 @@ function formatEmailBody(
     if (!value || key === "form-name" || key === "bot-field") continue;
     const label = FIELD_LABELS[key] ?? key;
     const line = `${label}: ${value}`;
-    if (FIRST_TOUCH_KEYS.has(key)) {
+    if (isAttributionKey(key)) {
       attribution.push(line);
     } else {
       details.push(line);
@@ -179,7 +187,7 @@ function formatEmailBody(
 
   if (attribution.length) {
     lines.push("");
-    lines.push("── First-touch attribution ────────────");
+    lines.push("── Attribution ────────────────────────");
     lines.push("");
     lines.push(...attribution);
   }

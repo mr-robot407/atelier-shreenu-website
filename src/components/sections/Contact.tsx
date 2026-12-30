@@ -13,7 +13,7 @@ import {
   saveBookingDraft,
   type BookingDraft,
 } from "@/lib/booking-form-store";
-import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
+import { attributionFields } from "@/lib/first-touch";
 import { isValidIndianMobile } from "@/lib/phone";
 
 type Tab = "project" | "vendor" | "careers";
@@ -338,7 +338,7 @@ export function Contact() {
           : "";
 
       setStatus("submitting");
-      const firstTouchFields = firstTouchToFields(loadFirstTouch());
+      const firstTouchFields = attributionFields();
       try {
         let res: Response;
         if (file) {

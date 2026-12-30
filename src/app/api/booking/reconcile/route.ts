@@ -80,6 +80,8 @@ async function reconcileOne(row: BookingRow) {
     ...(row.projectType ? { projectType: row.projectType } : {}),
     ...(row.projectLocation ? { projectLocation: row.projectLocation } : {}),
     ...(row.pinCode ? { pinCode: row.pinCode } : {}),
+    ...(row.firstTouch ? { firstTouch: row.firstTouch } : {}),
+    ...(row.lastTouch ? { lastTouch: row.lastTouch } : {}),
   });
 
   if (result.studioSent) {

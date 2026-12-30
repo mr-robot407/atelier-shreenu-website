@@ -67,10 +67,14 @@ export type BookingRow = {
   notifyAttempts?: number;
   notifyLastError?: string;
   confirmedVia?: "browser" | "webhook" | "reconcile";
-  // First-touch attribution from the visitor's first page view (localStorage,
-  // 30-day TTL). Nested so the Razorpay notes map doesn't overflow its
-  // 15-key / 256-char limit — those keep only the booking brief.
+  // First- and last-touch attribution from the visitor's localStorage
+  // snapshots (30-day TTL each). Nested so the Razorpay notes map doesn't
+  // overflow its 15-key / 256-char limit — those keep only the booking brief.
+  // last-touch is overwritten on every visit that carries a marketing
+  // signal, so the newest tagged channel (gbraid / wbraid / fresh gclid)
+  // sits alongside the original source.
   firstTouch?: Record<string, string>;
+  lastTouch?: Record<string, string>;
 };
 
 export type CreatePendingInput = Omit<

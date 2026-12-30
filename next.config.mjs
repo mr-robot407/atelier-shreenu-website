@@ -40,6 +40,9 @@ const CSP_REPORT_ONLY = [
     "https://www.youtube.com",
     "https://www.youtube-nocookie.com",
     "https://*.ytimg.com",
+    // OpenAI web attribution pixel — loaded by GTM, not us. Narrow host
+    // rather than *.openai.com so only the known pixel origin resolves.
+    "https://bzrcdn.openai.com",
   ].join(" "),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
@@ -52,6 +55,13 @@ const CSP_REPORT_ONLY = [
     "https://*.googletagmanager.com",
     "https://*.analytics.google.com",
     "https://*.google.com",
+    // Explicit google.com and the regional www.google.co.in — the
+    // wildcard above does not cover the apex or the ccTLD, and both
+    // surface in CSP reports for Google Ads conversion beacons.
+    "https://google.com",
+    "https://www.google.co.in",
+    "https://www.googleadservices.com",
+    "https://pagead2.googlesyndication.com",
     "https://*.doubleclick.net",
     "https://*.facebook.com",
     "https://px.ads.linkedin.com",
@@ -59,6 +69,11 @@ const CSP_REPORT_ONLY = [
     "https://api.razorpay.com",
     "https://*.razorpay.com",
     "https://lumberjack.razorpay.com",
+    // OpenAI web attribution pixel beacons — loaded by GTM on page load
+    // and again on form submit. Added so CSP reports stop firing for
+    // the OpenAI pixel GTM manages.
+    "https://bzr.openai.com",
+    "https://bzrcdn.openai.com",
   ].join(" "),
   [
     "frame-src 'self'",
@@ -74,7 +89,10 @@ const CSP_REPORT_ONLY = [
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'self'",
-  "report-uri /api/csp-report",
+  // Trailing slash so the middleware's /api/* trailing-slash redirect
+  // (308) doesn't rewrite the browser's one-shot violation POST into a
+  // GET and lose the report body.
+  "report-uri /api/csp-report/",
 ].join("; ");
 
 const securityHeaders = [

@@ -40,7 +40,13 @@ function isMeaningfulMessage(raw: string): boolean {
 
 const inputClass =
   "mt-3 w-full border-b border-bone/25 bg-transparent py-3 text-[15px] placeholder:text-bone/40 outline-none focus:border-burgundy";
-const labelClass = "text-micro block text-bone/55";
+// Labels sit over the photographic background on the Contact section. The
+// prior "text-micro + text-bone/55" combination clocked at ~11px / 55%
+// opacity, which was failing to read against the darker patches of the
+// backdrop. Bumped the size half a step and the opacity to 80% so the
+// field names stay legible without losing the small-caps restraint.
+const labelClass =
+  "block text-xs tracking-[0.12em] uppercase text-bone/80";
 
 function FormField({
   label,

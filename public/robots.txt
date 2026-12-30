@@ -2,7 +2,9 @@
 User-agent: *
 Allow: /
 
+# /thank-you/ carries <meta name="robots" content="noindex"> — Google needs
+# to be able to fetch the page to see that directive, so it must NOT be
+# disallowed here. Leaving the editor as the only disallow.
 Disallow: /shreenu-editor/
-Disallow: /thank-you/
 
 Sitemap: https://ateliershreenu.com/sitemap.xml

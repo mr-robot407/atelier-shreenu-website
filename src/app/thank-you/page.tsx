@@ -9,6 +9,11 @@ const INSTAGRAM_HANDLE = "@ateliershreenu";
 export const metadata = {
   title: "Thank You",
   robots: { index: false },
+  // Self-referencing canonical — not the homepage — so Google doesn't
+  // treat /thank-you/ as a duplicate of /. The noindex directive above
+  // keeps it out of the index either way; this just stops the homepage's
+  // canonical signal from being muddied.
+  alternates: { canonical: "/thank-you/" },
 };
 
 export default function ThankYouPage() {

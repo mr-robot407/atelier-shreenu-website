@@ -2,7 +2,17 @@ import { listPublishedPosts, type Post } from "@/lib/dynamodb";
 import { filterRedirectedSlugs } from "@/lib/blog-redirects";
 import { CATEGORIES } from "@/lib/categories";
 import { PostGrid } from "@/components/blog/PostGrid";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+
+// The chip row on /blog/ exposes Design, Lifestyle and Insights. Anything
+// else — including the retired "farmhouses" value — is treated as a bad
+// filter and redirected to /blog/. Without this redirect, visiting
+// /blog/?category=farmhouses printed "No posts in all yet." because
+// categoryLabel fell back to "All" while the filter removed every post.
+const VALID_CATEGORY_VALUES = new Set(
+  CATEGORIES.map((c) => c.value).filter(Boolean),
+);
 
 export const revalidate = 60;
 
@@ -118,6 +128,11 @@ export default async function BlogPage({
 }: {
   searchParams: { category?: string; page?: string };
 }) {
+  const requestedCategory = (searchParams.category ?? "").trim();
+  if (requestedCategory && !VALID_CATEGORY_VALUES.has(requestedCategory)) {
+    redirect("/blog/");
+  }
+
   let allPosts: Post[] = [];
   try {
     allPosts = filterRedirectedSlugs(await listPublishedPosts());

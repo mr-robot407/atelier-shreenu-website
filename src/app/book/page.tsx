@@ -11,6 +11,7 @@ import {
   PROJECT_TYPES,
 } from "@/lib/booking-form-store";
 import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
+import { isValidIndianMobile } from "@/lib/phone";
 import { site } from "@/content/site";
 
 type RazorpayResponse = {
@@ -341,6 +342,13 @@ function BookPageInner() {
   async function confirmDiscovery(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSlot) return;
+    if (!isValidIndianMobile(phone)) {
+      setStatus("error");
+      setErrMsg(
+        "Please enter a valid Indian mobile number — 10 digits starting with 6, 7, 8 or 9.",
+      );
+      return;
+    }
     setStatus("submitting");
     setErrMsg("");
     try {
@@ -391,6 +399,13 @@ function BookPageInner() {
       sitePin.length !== 6
     )
       return;
+    if (!isValidIndianMobile(phone)) {
+      setStatus("error");
+      setErrMsg(
+        "Please enter a valid Indian mobile number — 10 digits starting with 6, 7, 8 or 9.",
+      );
+      return;
+    }
     setTermsOpen(true);
   }
 
@@ -722,7 +737,14 @@ function BookPageInner() {
               <p className={`${blockLabel} mb-3`}>Online booking is paused</p>
               <p className="text-[15px] leading-relaxed text-charcoal/80">
                 The studio is finishing a calendar setup. To arrange a
-                Discovery Call for the dates above, please write to{" "}
+                Discovery Call, please{" "}
+                <Link
+                  href="/#contact"
+                  className="underline decoration-charcoal/40 underline-offset-2 hover:decoration-charcoal"
+                >
+                  send a project enquiry
+                </Link>{" "}
+                or write to{" "}
                 <a
                   href="mailto:info@ateliershreenu.com"
                   className="underline decoration-charcoal/40 underline-offset-2 hover:decoration-charcoal"

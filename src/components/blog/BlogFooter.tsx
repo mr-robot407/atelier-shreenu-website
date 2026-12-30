@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LegalModal } from "@/components/ui/LegalModal";
 import { InstagramIcon, YouTubeIcon, LinkedInIcon, FacebookIcon } from "@/components/ui/SocialIcons";
+import { site } from "@/content/site";
 
 const SOCIAL_LINKS = [
   { label: "Instagram", href: "https://www.instagram.com/ateliershreenu/",                      Icon: InstagramIcon },
@@ -31,7 +32,7 @@ export function BlogFooter() {
             </p>
             <div className="flex items-center gap-6">
               <a
-                href="/book/"
+                href={site.bookingsOpen ? "/book/" : "/#contact"}
                 className="font-sans text-[11px] uppercase tracking-[0.12em] text-burgundy hover:underline underline-offset-2"
               >
                 Book a Discovery Call

@@ -17,6 +17,7 @@ import {
 import { renderAckEmail, renderPausedProjectAck } from "@/lib/email-templates";
 import { classifySubmission, reasonLabels } from "@/lib/spam-filter";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
+import { isValidIndianMobile } from "@/lib/phone";
 import { site } from "@/content/site";
 
 const credentials =
@@ -241,8 +242,6 @@ function buildRawEmail(opts: {
   return [headers, "", textPart, filePart, `--${boundary}--`, ""].join("\r\n");
 }
 
-const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
-
 function validateFields(fields: Record<string, string>): boolean {
   if (Object.keys(fields).length > MAX_FIELDS) return false;
   for (const value of Object.values(fields)) {
@@ -268,8 +267,8 @@ function validatePayload(
   if (messageRequired && message.length < 3) {
     return { ok: false, error: "Please write a short message." };
   }
-  const phone = (fields.phone ?? "").replace(/\s+/g, " ").trim();
-  if (phone && !PHONE_REGEX.test(phone)) {
+  const phone = fields.phone ?? "";
+  if (phone && !isValidIndianMobile(phone)) {
     return { ok: false, error: "Invalid phone number." };
   }
   return { ok: true };

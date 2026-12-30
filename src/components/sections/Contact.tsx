@@ -14,6 +14,7 @@ import {
   type BookingDraft,
 } from "@/lib/booking-form-store";
 import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
+import { isValidIndianMobile } from "@/lib/phone";
 
 type Tab = "project" | "vendor" | "careers";
 type SubmitStatus =
@@ -28,10 +29,9 @@ type SubmitStatus =
   | "file_too_large";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
-const PHONE_REGEX = /^(?:\+?91[\s-]?)?[6-9]\d{9}$/;
 
 function isValidPhone(raw: string): boolean {
-  return PHONE_REGEX.test(raw.replace(/\s+/g, " ").trim());
+  return isValidIndianMobile(raw);
 }
 
 function isMeaningfulMessage(raw: string): boolean {
@@ -213,14 +213,17 @@ function SelectField({
 // user can still pick — never a 404.
 function bookingUrlFor(consultationType: string): string {
   const c = consultationType.toLowerCase();
-  if (c.includes("discovery")) return "/book?kind=discovery_call&lock=1";
+  if (c.includes("discovery")) return "/book/?kind=discovery_call&lock=1";
   if (c.includes("google-meet") || c.includes("project-discussion"))
-    return "/book?kind=project_discussion&lock=1";
+    return "/book/?kind=project_discussion&lock=1";
   if (c.includes("outside-ncr") || c.includes("overnight"))
-    return "/book?kind=site_walkthrough&variant=outside_ncr&lock=1";
+    return "/book/?kind=site_walkthrough&variant=outside_ncr&lock=1";
   if (c.includes("regional") || c.includes("within-ncr") || c.includes("ncr"))
-    return "/book?kind=site_walkthrough&variant=ncr&lock=1";
-  return "/book";
+    return "/book/?kind=site_walkthrough&variant=ncr&lock=1";
+  // Fallback: land on the Complimentary Discovery Call with the format
+  // locked, so an unrecognised consultation type never leaves the visitor
+  // on a blank /book/ with no tier selected.
+  return "/book/?kind=discovery_call&lock=1";
 }
 
 // Slug used by the backend ⇄ display label used by the shared draft store.
@@ -327,14 +330,20 @@ export function Contact() {
         }
         if (res.status === 429) { setStatus("rate_limited"); return; }
         if (!res.ok) throw new Error();
-        // While bookings are paused (Calendar OAuth re-auth outstanding),
-        // land project enquiries on /thank-you/ so they see confirmation
-        // that the studio has received the message, instead of being
-        // pushed to /book/ which only shows "online booking is paused".
-        if (formType === "project" && site.bookingsOpen) {
-          router.push(bookingUrlFor(consultationType));
+        // Project enquiries land on /thank-you/?form=project&lock=1 while
+        // bookings are paused so GA4 counts Project_Enquiry (keyed on
+        // page_location containing lock=1). When bookings reopen, the same
+        // enquiry deep-links into /book/ with the matching tier locked.
+        // Vendor + careers always land on /thank-you/ without lock=1, so
+        // they fire Lead_Form_Submitted only.
+        if (formType === "project") {
+          router.push(
+            site.bookingsOpen
+              ? bookingUrlFor(consultationType)
+              : "/thank-you/?form=project&lock=1",
+          );
         } else {
-          router.push("/thank-you");
+          router.push("/thank-you/");
         }
       } catch {
         setStatus("error");
@@ -504,7 +513,6 @@ export function Contact() {
                   autoComplete="tel"
                   inputMode="tel"
                   required
-                  pattern="^(\+?91[\s-]?)?[6-9]\d{9}$"
                   defaultValue={draft.phone}
                   onChange={(v) => saveBookingDraft({ phone: v })}
                 />
@@ -598,7 +606,7 @@ export function Contact() {
                 <FormField label="Company Name" name="company_name" placeholder="Your company name" required />
                 <FormField label="Contact Person" name="contact_person" placeholder="Your full name" autoComplete="name" required />
                 <FormField label="Email" name="email" type="email" placeholder="your@company.com" autoComplete="email" required />
-                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required pattern="^(\+?91[\s-]?)?[6-9]\d{9}$" />
+                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required />
 
                 <SelectField
                   label="Category"
@@ -647,7 +655,7 @@ export function Contact() {
 
                 <FormField label="Name" name="name" placeholder="Your full name" autoComplete="name" required />
                 <FormField label="Email" name="email" type="email" placeholder="your@email.com" autoComplete="email" required />
-                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required pattern="^(\+?91[\s-]?)?[6-9]\d{9}$" />
+                <FormField label="Phone" name="phone" type="tel" placeholder="Mobile" autoComplete="tel" inputMode="tel" required />
 
                 <SelectField
                   label="Career Type"

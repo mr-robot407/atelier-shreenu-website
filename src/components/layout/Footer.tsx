@@ -40,7 +40,14 @@ export function Footer() {
                   </a>
                 </li>
                 <li>
-                  <Link href="/book/" className={linkClass}>
+                  {/* While bookings are paused, point this at the enquiry
+                      form rather than the paused /book/ panel so visitors
+                      reach the contact form in one tap. Flip back to
+                      /book/ automatically once site.bookingsOpen = true. */}
+                  <Link
+                    href={site.bookingsOpen ? "/book/" : "/#contact"}
+                    className={linkClass}
+                  >
                     Book a Discovery Call
                   </Link>
                 </li>

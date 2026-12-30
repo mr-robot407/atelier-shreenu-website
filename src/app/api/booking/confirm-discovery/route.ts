@@ -11,6 +11,7 @@ import {
   siteUrl,
 } from "@/lib/aws-runtime-config";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
+import { normalizeIndianMobile } from "@/lib/phone";
 
 const STUDIO_INBOX = "info@ateliershreenu.com";
 const DISCOVERY_DURATION_MIN = 10;
@@ -215,7 +216,14 @@ export async function POST(req: NextRequest) {
   const firstName = asString(data.first_name);
   const slotIso = asString(data.slot_iso);
   const holdToken = asString(data.hold_token);
-  const phone = asString(data.phone);
+  const phoneRaw = asString(data.phone);
+  // Indian mobile only — 10 digits starting 6-9 after stripping +91/91/0.
+  // Phone is required on the /book/ flow; a missing or malformed value is
+  // refused server-side so a bypassed browser can't book without one.
+  const phone = phoneRaw ? normalizeIndianMobile(phoneRaw) : null;
+  if (!phone) {
+    return NextResponse.json({ error: "invalid phone" }, { status: 400 });
+  }
   const projectType = asString(data.project_type);
   const projectLocation = asString(data.project_location);
   const pinCode = asString(data.pin_code);

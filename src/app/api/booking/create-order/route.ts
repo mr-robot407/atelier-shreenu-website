@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Razorpay from "razorpay";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
 import { createPendingBooking } from "@/lib/bookings-db";
+import { normalizeIndianMobile } from "@/lib/phone";
 import type {
   BookingKind,
   BookingVariant,
@@ -73,7 +74,11 @@ export async function POST(req: NextRequest) {
   const holdToken = (data.hold_token ?? "").trim();
   const siteAddress = (data.site_address ?? "").trim();
   const mapLink = (data.map_link ?? "").trim();
-  const phone = (data.phone ?? "").trim();
+  const phoneRaw = (data.phone ?? "").trim();
+  // Indian mobile only — 10 digits starting 6-9 after stripping +91/91/0.
+  // Phone is required on the /book/ flow; store the normalized form so the
+  // Dynamo row + Razorpay prefill carry a consistent value.
+  const phone = phoneRaw ? normalizeIndianMobile(phoneRaw) : null;
   const projectType = (data.project_type ?? "").trim();
   const projectLocation = (data.project_location ?? "").trim();
   const pinCode = (data.pin_code ?? "").trim();
@@ -106,6 +111,9 @@ export async function POST(req: NextRequest) {
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "invalid email" }, { status: 400 });
+  }
+  if (!phone) {
+    return NextResponse.json({ error: "invalid phone" }, { status: 400 });
   }
   if (!slotIso) {
     return NextResponse.json({ error: "missing slot_iso" }, { status: 400 });

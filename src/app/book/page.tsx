@@ -12,6 +12,11 @@ import {
 } from "@/lib/booking-form-store";
 import { loadFirstTouch, firstTouchToFields } from "@/lib/first-touch";
 import { isValidIndianMobile } from "@/lib/phone";
+import {
+  addDaysIso,
+  BOOKING_MIN_DAYS_AHEAD,
+  todayIsoInIst,
+} from "@/lib/ist-date";
 import { site } from "@/content/site";
 
 type RazorpayResponse = {
@@ -127,24 +132,6 @@ function pathFromQuery(kind: string | null, variant: string | null): Path {
   return "complimentary";
 }
 
-function todayIsoInIst(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === "year")?.value;
-  const m = parts.find((p) => p.type === "month")?.value;
-  const d = parts.find((p) => p.type === "day")?.value;
-  return `${y}-${m}-${d}`;
-}
-
-function addDaysIso(iso: string, days: number): string {
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 function formatSlot(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-IN", {
@@ -214,7 +201,10 @@ function BookPageInner() {
   // Every appointment needs at least 3 days' notice (Ranjeet, 23 Dec).
   // The date picker's min + default both start 3 days out.
   const today = useMemo(() => todayIsoInIst(), []);
-  const minDate = useMemo(() => addDaysIso(today, 3), [today]);
+  const minDate = useMemo(
+    () => addDaysIso(today, BOOKING_MIN_DAYS_AHEAD),
+    [today],
+  );
   const [date, setDate] = useState<string>(minDate);
   const [slots, setSlots] = useState<string[]>([]);
   const [slotsError, setSlotsError] = useState<"paused" | "unavailable" | null>(

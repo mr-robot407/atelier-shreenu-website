@@ -24,12 +24,14 @@ export async function GET(req: NextRequest) {
   if (token) {
     const payload = verifyThanks(token);
     if (payload) {
+      // Discovery path — free tier, never a test, no money leg.
       return NextResponse.json(
         {
           confirmed: true,
           kind: payload.kind,
           slot_iso: payload.slot_iso,
           variant: payload.variant,
+          is_test: false,
         },
         { headers: { "Cache-Control": "no-store" } },
       );
@@ -40,12 +42,19 @@ export async function GET(req: NextRequest) {
     try {
       const row = await getBooking(orderId);
       if (row && row.status === "confirmed") {
+        // Return is_test + amount so /book/thanks fires `purchase` only
+        // for real paid bookings and uses the server's amount, not the
+        // price list in the client bundle. Test bookings get
+        // `purchase_test` so Google Ads + Meta conversions stay clean.
         return NextResponse.json(
           {
             confirmed: true,
             kind: row.bookingKind,
             slot_iso: row.slotIso,
             variant: row.variant,
+            is_test: Boolean(row.isTest),
+            amount_paise: row.amountPaise,
+            payment_id: row.razorpayPaymentId ?? "",
           },
           { headers: { "Cache-Control": "no-store" } },
         );

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { invokeFunnel } from "@/lib/funnel-lambda";
+import { minBookingDateIst } from "@/lib/ist-date";
 
 const VALID_KINDS = new Set([
   "discovery_call",
@@ -21,6 +22,17 @@ export async function GET(req: NextRequest) {
   }
   if (!VALID_KINDS.has(kind)) {
     return NextResponse.json({ error: "invalid booking_kind" }, { status: 400 });
+  }
+  // 3-day minimum notice in IST. Enforced server-side so a bypassed
+  // browser can't request slots for tomorrow; the funnel Lambda has its
+  // own guard too, but surfacing the error here gives the client a
+  // consistent 400 shape rather than falling through to the Lambda's
+  // internal response.
+  if (date < minBookingDateIst()) {
+    return NextResponse.json(
+      { error: "date_too_soon", min_date: minBookingDateIst() },
+      { status: 400 },
+    );
   }
 
   try {

@@ -3,6 +3,7 @@ import Razorpay from "razorpay";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
 import { createPendingBooking } from "@/lib/bookings-db";
 import { normalizeIndianMobile } from "@/lib/phone";
+import { isOnOrAfterMinBookingDate } from "@/lib/ist-date";
 import type {
   BookingKind,
   BookingVariant,
@@ -117,6 +118,10 @@ export async function POST(req: NextRequest) {
   }
   if (!slotIso) {
     return NextResponse.json({ error: "missing slot_iso" }, { status: 400 });
+  }
+  // 3-day minimum notice in IST.
+  if (!isOnOrAfterMinBookingDate(slotIso)) {
+    return NextResponse.json({ error: "date_too_soon" }, { status: 400 });
   }
   if (!VALID_KINDS.has(kind)) {
     return NextResponse.json({ error: "invalid booking_kind" }, { status: 400 });

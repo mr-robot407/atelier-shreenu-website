@@ -12,6 +12,7 @@ import {
 } from "@/lib/aws-runtime-config";
 import { ALLOWED_ORIGINS } from "@/lib/allowed-origins";
 import { normalizeIndianMobile } from "@/lib/phone";
+import { isOnOrAfterMinBookingDate } from "@/lib/ist-date";
 
 const STUDIO_INBOX = "info@ateliershreenu.com";
 const DISCOVERY_DURATION_MIN = 10;
@@ -234,6 +235,10 @@ export async function POST(req: NextRequest) {
   }
   if (!slotIso) {
     return NextResponse.json({ error: "missing slot_iso" }, { status: 400 });
+  }
+  // 3-day minimum notice in IST.
+  if (!isOnOrAfterMinBookingDate(slotIso)) {
+    return NextResponse.json({ error: "date_too_soon" }, { status: 400 });
   }
 
   try {

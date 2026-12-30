@@ -27,14 +27,6 @@ const KIND_LABEL: Record<string, string> = {
   site_walkthrough: "Site & Vision Walkthrough",
 };
 
-// Booking fee schedule (INR, incl. 18% GST) — mirrors
-// src/app/api/booking/create-order/route.ts.
-const PURCHASE_VALUE_INR: Record<string, number> = {
-  "project_discussion:any": 1770,
-  "site_walkthrough:ncr": 3540,
-  "site_walkthrough:outside_ncr": 7080,
-};
-
 type VerifyResult =
   | { status: "verifying" }
   | {
@@ -42,6 +34,15 @@ type VerifyResult =
       kind: string;
       slot_iso: string;
       variant: string;
+      is_test: boolean;
+      // Amount captured in paise (as held on the server bookings row).
+      // Zero for discovery bookings since there's no payment leg. Any
+      // marketing conversion derives its value from this, not from the
+      // client-side price list, so a bypassed /book/ URL can't inflate it.
+      amount_paise: number;
+      // Server-side razorpay_payment_id. Preferred over the URL param
+      // because the URL could be replayed or forged.
+      payment_id: string;
     }
   | { status: "unconfirmed" };
 
@@ -87,6 +88,11 @@ function ThanksPageInner() {
             kind: data.kind,
             slot_iso: data.slot_iso,
             variant: data.variant ?? "any",
+            is_test: Boolean(data.is_test),
+            amount_paise:
+              typeof data.amount_paise === "number" ? data.amount_paise : 0,
+            payment_id:
+              typeof data.payment_id === "string" ? data.payment_id : "",
           });
         } else {
           setResult({ status: "unconfirmed" });
@@ -101,19 +107,27 @@ function ThanksPageInner() {
   }, [token, orderId]);
 
   // Marketing conversion events on successful booking payment.
-  // Fires Meta Pixel Purchase + dataLayer `purchase` event (GTM routes it to
-  // Google Ads via container config). Dedup keyed by payment_id so refreshes
-  // and StrictMode double-invokes don't double-count.
+  // Real paid bookings → dataLayer `purchase` + Meta Pixel Purchase.
+  // Test bookings      → dataLayer `purchase_test`, no Meta Purchase. A
+  //                       separate event name keeps test rows off the
+  //                       Google Ads conversion tag (its GTM trigger
+  //                       listens for `purchase` only) and off Meta's
+  //                       Purchase pixel entirely.
+  // Both the transaction id and the amount come from the server bookings
+  // row via thanks-context, so a visitor can't inflate a conversion by
+  // editing the URL or the client bundle. Dedup keyed by the server-side
+  // payment id so refreshes and StrictMode double-invokes don't double-count.
   useEffect(() => {
     if (result.status !== "confirmed") return;
-    if (!paymentId) return;
-    const { kind, variant } = result;
+    const { kind, variant, is_test, amount_paise, payment_id } = result;
     if (kind !== "project_discussion" && kind !== "site_walkthrough") return;
-    const value = PURCHASE_VALUE_INR[`${kind}:${variant}`];
-    if (!value) return;
+    const serverPaymentId = payment_id || paymentId;
+    if (!serverPaymentId) return;
+    if (amount_paise <= 0) return;
+    const value = amount_paise / 100;
     if (typeof window === "undefined") return;
 
-    const dedupKey = `as_purchase_fired:${paymentId}`;
+    const dedupKey = `as_purchase_fired:${serverPaymentId}`;
     if (sessionStorage.getItem(dedupKey)) return;
     sessionStorage.setItem(dedupKey, "1");
 
@@ -123,7 +137,7 @@ function ThanksPageInner() {
       dataLayer?: Record<string, unknown>[];
     };
 
-    if (typeof w.fbq === "function") {
+    if (!is_test && typeof w.fbq === "function") {
       w.fbq(
         "track",
         "Purchase",
@@ -133,15 +147,15 @@ function ThanksPageInner() {
           content_name: KIND_LABEL[kind] ?? "Appointment",
           content_category: "booking",
         },
-        { eventID: paymentId },
+        { eventID: serverPaymentId },
       );
     }
 
     w.dataLayer = w.dataLayer ?? [];
     w.dataLayer.push({
-      event: "purchase",
+      event: is_test ? "purchase_test" : "purchase",
       ecommerce: {
-        transaction_id: paymentId,
+        transaction_id: serverPaymentId,
         value,
         currency: "INR",
         items: [

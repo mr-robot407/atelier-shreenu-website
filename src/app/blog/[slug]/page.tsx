@@ -1,7 +1,7 @@
 import { getPostBySlug, listPublishedPosts } from "@/lib/dynamodb";
 import { notFound, permanentRedirect } from "next/navigation";
 import Image from "next/image";
-import { ensureImageAlts, normalizeHttpLinks } from "@/lib/utils";
+import { ensureImageAlts, lazyLoadImages, normalizeHttpLinks } from "@/lib/utils";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -206,7 +206,7 @@ export default async function PostPage({
 
         <article
           className="prose prose-stone prose-lg max-w-[680px] prose-headings:font-serif prose-headings:font-normal prose-a:text-burgundy prose-a:no-underline hover:prose-a:underline"
-          dangerouslySetInnerHTML={{ __html: ensureImageAlts(normalizeHttpLinks(post.content), post.coverImageAlt || post.title) }}
+          dangerouslySetInnerHTML={{ __html: lazyLoadImages(ensureImageAlts(normalizeHttpLinks(post.content), post.coverImageAlt || post.title)) }}
         />
 
         <div className="mt-12 pt-6 border-t border-charcoal/10 flex items-center justify-between gap-4">

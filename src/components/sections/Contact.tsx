@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
@@ -253,6 +253,31 @@ export function Contact() {
     setDraft(loadBookingDraft());
   }, []);
 
+  // Defer the hero background image (~171 KB) until the contact section is
+  // within 400px of the viewport. On the homepage and blog posts it sits
+  // far below the fold, so loading it eagerly only cost LCP.
+  const bgRef = useRef<HTMLDivElement>(null);
+  const [bgReady, setBgReady] = useState(false);
+  useEffect(() => {
+    const el = bgRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setBgReady(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setBgReady(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "400px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const makeSubmitHandler =
     (setStatus: (s: SubmitStatus) => void, formType: Tab) =>
     async (event: React.FormEvent<HTMLFormElement>) => {
@@ -368,10 +393,10 @@ export function Contact() {
   return (
     <section id="contact" className="relative overflow-hidden bg-ink py-24 text-bone md:py-36">
       {/* Background */}
-      <div className="absolute inset-0">
+      <div ref={bgRef} className="absolute inset-0">
         <div
           className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-90"
-          style={{ backgroundImage: "url('/images/contact-bg.jpg')" }}
+          style={bgReady ? { backgroundImage: "url('/images/contact-bg.jpg')" } : undefined}
         />
         <div className="absolute inset-0 bg-gradient-to-br from-ink via-ink/40 to-ink/50" />
         <div className="absolute inset-0 bg-ink/20" />

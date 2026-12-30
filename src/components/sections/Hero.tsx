@@ -38,6 +38,22 @@ export function Hero() {
   const isFirstRender = useRef(true);
   const reducedMotion = useReducedMotion();
 
+  // Mount only slide 0 at first render so the browser downloads one hero
+  // image, high-priority. The remaining eight slides mount after `window`
+  // has fired `load`, so they don't contend with LCP; from that point the
+  // carousel cycles as before.
+  const [slidesReady, setSlidesReady] = useState(false);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (document.readyState === "complete") {
+      setSlidesReady(true);
+      return;
+    }
+    const onLoad = () => setSlidesReady(true);
+    window.addEventListener("load", onLoad, { once: true });
+    return () => window.removeEventListener("load", onLoad);
+  }, []);
+
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
@@ -68,7 +84,7 @@ export function Hero() {
       {/* ── Content (both breakpoints) ── */}
       <div className="relative z-10 grid min-h-[100svh] md:grid-cols-2">
 
-        <div className="flex flex-col px-6 pb-10 pt-20 md:pt-0 md:px-20 md:pb-[2.5rem]">
+        <div className="flex flex-col px-6 pt-20 md:pt-0 md:px-20 md:pb-[2.5rem]">
           {/* Label — desktop only, sits at carousel-top height via pt-[9rem] */}
           <div className="hidden md:block" style={{ paddingTop: "9rem" }}>
             <FadeIn>
@@ -146,10 +162,19 @@ export function Hero() {
               Our approach
             </a>
           </FadeIn>
+        </div>
 
-          {/* ── MOBILE only: framed image carousel below buttons ── */}
-          <FadeIn delay={0.4} className="mt-8 pb-10 md:hidden">
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-charcoal/20 shadow-[0_4px_40px_-8px_rgba(28,28,28,0.12)]">
+        {/* ── Carousel column ──
+            One set of <Image> elements for every breakpoint, so the browser
+            emits a single <link rel=preload> for slide 0 (sizes cover both
+            phone 100vw and desktop 50vw). Slide 0 loads eagerly with
+            fetchpriority=high via next/image's `priority`; the rest mount
+            after window load so they never compete with LCP. Container
+            dimensions are identical from first paint, which keeps CLS at 0
+            when the deferred slides mount. */}
+        <div className="px-6 pb-10 pt-8 md:px-0 md:pb-[2.5rem] md:pt-[9rem] md:pr-[2.5rem] md:pl-[3rem]">
+          <FadeIn delay={0.4} className="h-full">
+            <div className="relative aspect-[3/4] md:aspect-auto md:h-full w-full overflow-hidden rounded-2xl border border-charcoal/20 shadow-[0_4px_40px_-8px_rgba(28,28,28,0.12)]">
               {HERO_IMAGES.map((src, i) => (
                 <div
                   key={src}
@@ -158,33 +183,42 @@ export function Hero() {
                     i === current ? "opacity-100" : "opacity-0"
                   }`}
                 >
-                  {/* Mobile hero. Lazy-loaded; the desktop block below
-                      carries the one Image priority so a visitor only
-                      sees ONE "<link rel=preload>" for the hero. The
-                      first mobile image is in the viewport, so the
-                      browser's lazy loader fires immediately on mount
-                      — no visible delay in practice. */}
-                  <Image
-                    src={src}
-                    alt={`Interior view ${i + 1}`}
-                    fill
-                    loading="lazy"
-                    className="object-cover"
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                  />
+                  {(i === 0 || slidesReady) && (
+                    <div
+                      key={`zoom-${i}-${zoomKeys[i]}`}
+                      className={
+                        reducedMotion
+                          ? "absolute inset-0"
+                          : "absolute inset-0 md:animate-ken-burns"
+                      }
+                    >
+                      <Image
+                        src={src}
+                        alt={`Interior view ${i + 1}`}
+                        fill
+                        priority={i === 0}
+                        loading={i === 0 ? "eager" : "lazy"}
+                        className="object-cover"
+                        sizes="(min-width: 768px) 50vw, 100vw"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
+
               {/* vignette */}
               <div
                 className="absolute inset-0 z-[1] pointer-events-none"
                 style={{ background: "radial-gradient(ellipse 85% 85% at 50% 50%, transparent 60%, rgba(20,14,10,0.28) 100%)" }}
               />
-              {/* slide counter — top-right */}
-              <div className="absolute right-4 top-4 z-10 font-sans text-[10px] tracking-widest text-warm-ivory/60 uppercase" aria-hidden="true">
+
+              {/* slide counter — top-right inside frame */}
+              <div className="absolute right-4 top-4 z-10 font-sans text-[10px] tracking-widest text-warm-ivory/60 uppercase md:right-5" aria-hidden="true">
                 {String(current + 1).padStart(2, "0")} / {String(HERO_IMAGES.length).padStart(2, "0")}
               </div>
-              {/* dash indicators — bottom-centre */}
-              <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1" role="tablist" aria-label="Carousel slides">
+
+              {/* dash indicators — bottom-centre inside frame */}
+              <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-1 md:bottom-5" role="tablist" aria-label="Carousel slides">
                 {HERO_IMAGES.map((_, i) => (
                   <button
                     key={i}
@@ -199,7 +233,7 @@ export function Hero() {
                       className={`block h-[1.5px] transition-all duration-500 ${
                         i === current
                           ? "w-8 bg-warm-ivory"
-                          : "w-3 bg-warm-ivory/40"
+                          : "w-3 bg-warm-ivory/40 md:hover:bg-warm-ivory/70"
                       }`}
                     />
                   </button>
@@ -207,73 +241,6 @@ export function Hero() {
               </div>
             </div>
           </FadeIn>
-        </div>
-
-        {/* ── DESKTOP: framed carousel — right grid column ── */}
-        <div
-          className="hidden md:block"
-          style={{ padding: "9rem 2.5rem 2.5rem 3rem" }}
-        >
-          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-charcoal/20 shadow-[0_4px_40px_-8px_rgba(28,28,28,0.12)]">
-            {HERO_IMAGES.map((src, i) => (
-              <div
-                key={src}
-                style={{ transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)" }}
-                className={`absolute inset-0 transition-opacity ${crossfadeDuration} ${
-                  i === current ? "opacity-100" : "opacity-0"
-                }`}
-              >
-                <div
-                  key={`zoom-${i}-${zoomKeys[i]}`}
-                  className={reducedMotion ? "absolute inset-0" : "absolute inset-0 animate-ken-burns"}
-                >
-                  <Image
-                    src={src}
-                    alt={`Interior view ${i + 1}`}
-                    fill
-                    priority={i === 0}
-                    loading={i === 0 ? "eager" : "lazy"}
-                    className="object-cover"
-                    sizes="50vw"
-                  />
-                </div>
-              </div>
-            ))}
-
-            {/* vignette */}
-            <div
-              className="absolute inset-0 z-[1] pointer-events-none"
-              style={{ background: "radial-gradient(ellipse 85% 85% at 50% 50%, transparent 60%, rgba(20,14,10,0.28) 100%)" }}
-            />
-
-            {/* slide counter — top-right inside frame */}
-            <div className="absolute right-5 top-4 z-10 font-sans text-[10px] tracking-widest text-warm-ivory/60 uppercase" aria-hidden="true">
-              {String(current + 1).padStart(2, "0")} / {String(HERO_IMAGES.length).padStart(2, "0")}
-            </div>
-
-            {/* dash indicators — bottom-centre inside frame */}
-            <div className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 gap-1" role="tablist" aria-label="Carousel slides">
-              {HERO_IMAGES.map((_, i) => (
-                <button
-                  key={i}
-                  role="tab"
-                  aria-selected={i === current}
-                  aria-label={`Go to slide ${i + 1}`}
-                  onClick={() => handleDot(i)}
-                  style={{ touchAction: "manipulation" }}
-                  className="flex min-h-[44px] min-w-[20px] items-center justify-center"
-                >
-                  <span
-                    className={`block h-[1.5px] transition-all duration-500 ${
-                      i === current
-                        ? "w-8 bg-warm-ivory"
-                        : "w-3 bg-warm-ivory/40 hover:bg-warm-ivory/70"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </section>

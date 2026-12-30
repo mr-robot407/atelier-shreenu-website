@@ -17,6 +17,20 @@ export function ensureImageAlts(html: string, fallback = ""): string {
   });
 }
 
+// Add loading="lazy" + decoding="async" to every <img> that doesn't already
+// specify them. For blog post bodies: the cover image is a separate next/image
+// element rendered with priority, so every <img> inside the content HTML is
+// below the fold and safe to lazy-load. Saves ~500 KB on mobile LCP when a
+// post has four or five photos.
+export function lazyLoadImages(html: string): string {
+  return html.replace(/<img\b([^>]*)>/gi, (match, attrs) => {
+    let out = attrs as string;
+    if (!/\bloading\s*=/i.test(out)) out += ' loading="lazy"';
+    if (!/\bdecoding\s*=/i.test(out)) out += ' decoding="async"';
+    return `<img${out}>`;
+  });
+}
+
 // Rewrite insecure http:// variants of known-safe domains to https. Runs at
 // save time in the editor API and again at render time as a safety net, so a
 // post that was typed with "https" but stored as "http" still comes out right.
